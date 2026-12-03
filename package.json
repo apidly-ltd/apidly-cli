@@ -27,7 +27,8 @@
     "src",
     "schema",
     "!src/**/*.test.js",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "scripts": {
     "test": "vitest run",
