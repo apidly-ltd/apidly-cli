@@ -1259,7 +1259,7 @@ export function resourceCommands() {
         "acknowledge-insecure-host": {
           type: "boolean",
           description:
-            "backup, restore: confirm that your cloud credentials may reach a server that is not on a data-centre host (needed only when the platform requires it)",
+            "backup, restore: confirm that your cloud credentials may reach this server (needed only when the platform requires it)",
         },
       },
       async run(ctx, { values, positionals }) {
