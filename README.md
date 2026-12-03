@@ -1,5 +1,12 @@
 # apidly
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![CI](https://github.com/apidly-ltd/apidly-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-cli/actions/workflows/ci.yml)
+![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)
+[![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
+
+Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
+
 Command-line tool for Apidly Cloud. Deploy and manage GPU servers, serverless endpoints, storage, keys, budget and billing from your terminal or a script. It covers every operation of the public API.
 
 Requires Node 18 or newer. No runtime dependencies.
@@ -171,6 +178,14 @@ apidly servers show "$id" --json | jq -r '.server.status'
 ## Install from a registry
 
 Once the first release is on the registry: `npm install -g @apidly/cli`. Until then use the self-hosted download described above.
+
+## Examples
+
+The [`examples/`](./examples) folder has shell scripts for a first server, running a model, a serverless endpoint and CI use. Full documentation: https://apidly.com/docs.
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md) and https://apidly.com/changelog.
 
 ## Links
 

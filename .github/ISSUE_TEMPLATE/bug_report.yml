@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in the CLI does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest command or code that shows it. Remove API keys and secrets.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of the version command, or the file name you installed.
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: Operating system and runtime version (Node.js).
+  - type: input
+    id: request-id
+    attributes:
+      label: Request ID
+      description: The `requestId` of a failed API call, if there is one.
