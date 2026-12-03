@@ -1,0 +1,56 @@
+{
+  "name": "@apidly/cli",
+  "version": "0.1.51",
+  "description": "Command-line tool for Apidly Cloud: deploy and manage GPU servers from your terminal.",
+  "keywords": [
+    "gpu",
+    "ai",
+    "inference",
+    "llm",
+    "cloud",
+    "cli",
+    "apidly"
+  ],
+  "homepage": "https://apidly.com",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./schema.json": "./schema/apidly.schema.json"
+  },
+  "main": "./src/index.js",
+  "bin": {
+    "apidly": "./bin/apidly.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "schema",
+    "!src/**/*.test.js",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:node": "node --test --test-reporter=tap node-test/smoke.test.mjs",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/apidly-ltd/apidly-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/apidly-ltd/apidly-cli/issues"
+  },
+  "author": "APIDLY LTD <hello@apidly.com> (https://apidly.com)",
+  "publishConfig": {
+    "access": "public"
+  }
+}

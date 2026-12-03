@@ -1,0 +1,420 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apidly.com/schemas/apidly.schema.json",
+  "title": "apidly.yaml",
+  "description": "The servers, volumes, SSH keys and serverless endpoints of one stack, for `apidly plan` and `apidly apply`. Secrets are referenced by name, never written here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "stack"],
+  "properties": {
+    "$schema": {
+      "description": "Address of this schema, for editors.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Version of the file format. Always 1.",
+      "type": "integer",
+      "enum": [1]
+    },
+    "stack": {
+      "description": "Name of this stack. Every server it creates carries the tag apidly-stack:NAME, which is how apply finds them again. 1 to 19 characters: a-z, 0-9 and -, first one a letter or digit.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,18}$",
+      "x-message": "use 1 to 19 characters of a-z, 0-9 and -, the first one a letter or digit"
+    },
+    "ssh_keys": {
+      "description": "SSH keys the servers below may use, by name. A key that is not in your account yet is added from public_key_file; keys are never removed.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/sshKey"
+      }
+    },
+    "volumes": {
+      "description": "Volumes (storage that lives on one machine and outlasts servers), by name. Apply creates the missing ones and never deletes one.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/volume"
+      }
+    },
+    "servers": {
+      "description": "GPU servers, by label.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/server"
+      }
+    },
+    "endpoints": {
+      "description": "Serverless endpoints, by name. Apply creates and changes them and never deletes one.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/$defs/endpoint"
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+      "x-message": "must not contain control characters"
+    },
+    "ref": {
+      "description": "A slug or id, as `apidly plans` or `apidly templates` print it.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "x-message": "must be a slug or id such as the ones `apidly plans` and `apidly templates` print"
+    },
+    "env": {
+      "description": "Plain environment variables. Never put a password, token or key here: store it with `apidly secrets set NAME` and list it under secrets.",
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+        "x-message": "is not a variable name: use letters, digits and _, not starting with a digit"
+      },
+      "additionalProperties": {
+        "type": ["string", "number", "boolean"],
+        "maxLength": 4096
+      }
+    },
+    "secrets": {
+      "description": "Environment variables filled from your stored secrets: VARIABLE: SECRET_NAME. Only the name is written here; the value stays in your account.",
+      "type": "object",
+      "maxProperties": 50,
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+        "x-message": "is not a variable name: use letters, digits and _, not starting with a digit"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+        "x-message": "must be the NAME of a stored secret (capital letters, digits and _), never its value"
+      }
+    },
+    "sshKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "Name of the key in your account.",
+          "$ref": "#/$defs/name"
+        },
+        "public_key_file": {
+          "description": "The PUBLIC key file (ends in .pub) to add when no key has this name yet. Relative to this file; ~ is your home folder.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
+    "volume": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "size_gb", "plan"],
+      "properties": {
+        "name": {
+          "description": "Volume name.",
+          "$ref": "#/$defs/name"
+        },
+        "size_gb": {
+          "description": "Size in GB, 10 to 2000. Cannot be changed later.",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 2000
+        },
+        "plan": {
+          "description": "The GPU plan you will use with this volume (slug or id): the volume is made on a machine that offers it.",
+          "$ref": "#/$defs/ref"
+        }
+      }
+    },
+    "gpu": {
+      "description": "Let apply choose the cheapest plan in stock that fits, instead of naming one.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_memory_gb", "max_hourly_usd"],
+      "properties": {
+        "min_memory_gb": {
+          "description": "Least memory of each GPU, in GB.",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "max_hourly_usd": {
+          "description": "Most you want to pay per running hour, disk included, in US dollars.",
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 10000
+        },
+        "count": {
+          "description": "Number of GPUs (default 1).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "model": {
+          "description": "Only plans whose GPU name contains this text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        }
+      }
+    },
+    "autoStop": {
+      "description": "Automatic stop. The disk is kept when the server stops.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "after_hours": {
+          "description": "Stop after this many hours of running.",
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 2160
+        },
+        "idle_minutes": {
+          "description": "Stop after the GPU has been idle this many minutes.",
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 1440
+        },
+        "idle_below_pct": {
+          "description": "GPU use under this percentage counts as idle (default 5).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "template"],
+      "properties": {
+        "label": {
+          "description": "Server label, unique in this file. Apply finds the server again by this label and the stack tag.",
+          "$ref": "#/$defs/name"
+        },
+        "template": {
+          "description": "Template slug or id (`apidly templates`).",
+          "$ref": "#/$defs/ref"
+        },
+        "plan": {
+          "description": "GPU plan slug or id (`apidly plans`). Give either plan or gpu.",
+          "$ref": "#/$defs/ref"
+        },
+        "gpu": {
+          "$ref": "#/$defs/gpu"
+        },
+        "disk_gb": {
+          "description": "Disk in GB (default: the larger of the plan's minimum and the template's default).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        },
+        "pricing": {
+          "description": "on_demand (default) or interruptible (cheaper; the server can be paused when demand rises).",
+          "type": "string",
+          "enum": ["on_demand", "interruptible"]
+        },
+        "constraints": {
+          "description": "Hardware the machine must have. Same limits as the API's launch `constraints`.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "region": { "type": "string", "enum": ["na", "eu", "ap", "other"] },
+            "hosting": {
+              "type": "string",
+              "enum": ["datacenter", "independent"]
+            },
+            "reliability": {
+              "description": "high: only high-reliability machines.",
+              "type": "string",
+              "enum": ["high"]
+            },
+            "min_cpu_cores": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512
+            },
+            "min_ram_gb": { "type": "integer", "minimum": 1, "maximum": 4096 },
+            "min_down_mbps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "min_up_mbps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "min_cuda_major": {
+              "type": "integer",
+              "minimum": 11,
+              "maximum": 30
+            },
+            "direct_ports": {
+              "description": "Only machines with directly reachable ports.",
+              "type": "boolean"
+            },
+            "cpu_family": {
+              "description": "CPU model family.",
+              "type": "string",
+              "enum": [
+                "amd-epyc",
+                "amd-ryzen",
+                "amd-threadripper",
+                "intel-xeon",
+                "intel-core",
+                "other"
+              ]
+            },
+            "min_disk_bandwidth_mbps": {
+              "description": "Disk read speed, MB/s, at least.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "min_pcie_bandwidth_gbps": {
+              "description": "CPU-to-GPU (PCIe) bandwidth, GB/s, at least.",
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000
+            },
+            "static_ip": {
+              "description": "A public address that stays the same across restarts.",
+              "type": "boolean"
+            }
+          }
+        },
+        "ssh_keys": {
+          "description": "Names of SSH keys to install when the server is created. Left out: your organization's default keys.",
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        },
+        "env": {
+          "$ref": "#/$defs/env"
+        },
+        "secrets": {
+          "$ref": "#/$defs/secrets"
+        },
+        "volume": {
+          "description": "A volume to mount, by name (from volumes above, or one you already have).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "mount_path"],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/name"
+            },
+            "mount_path": {
+              "description": "Absolute folder on the server, such as /data.",
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "pattern": "^/[A-Za-z0-9._/-]+$",
+              "x-message": "must be an absolute folder such as /data"
+            }
+          }
+        },
+        "auto_stop": {
+          "$ref": "#/$defs/autoStop"
+        },
+        "tags": {
+          "description": "Up to 9 tags of your own (the stack tag is added for you).",
+          "type": "array",
+          "maxItems": 9,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9\\-_.:]{0,31}$",
+            "x-message": "is not a tag: use 1 to 32 characters of a-z, 0-9, - _ . : (the first one a letter or digit)"
+          }
+        }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "plan", "template"],
+      "properties": {
+        "name": {
+          "description": "Endpoint name, unique in this file.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+          "x-message": "must not contain control characters"
+        },
+        "plan": {
+          "description": "GPU plan of each worker (slug or id).",
+          "$ref": "#/$defs/ref"
+        },
+        "template": {
+          "description": "Worker template (slug or id).",
+          "$ref": "#/$defs/ref"
+        },
+        "disk_gb": {
+          "description": "Disk of each worker in GB (default: the larger of the plan's minimum and the template's default).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        },
+        "env": {
+          "$ref": "#/$defs/env"
+        },
+        "secrets": {
+          "$ref": "#/$defs/secrets"
+        },
+        "min_workers": {
+          "description": "Workers kept running even with no traffic (default 0: scale to zero).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "max_workers": {
+          "description": "Most workers at once (default 1).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "idle_seconds": {
+          "description": "Seconds without requests before a worker is stopped (default 300).",
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "max_hourly_spend_usd": {
+          "description": "Most the endpoint may cost per hour, in US dollars.",
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100000
+        },
+        "http_port": {
+          "description": "Port the worker answers on.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "health_path": {
+          "description": "Path that answers 200 when a worker is ready, such as /health.",
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$",
+          "x-message": "must be a path such as /health"
+        }
+      }
+    }
+  }
+}
