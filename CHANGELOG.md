@@ -13,7 +13,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [0.1.54]
 
-- clearer review and spending-limit wording (limits are checked every minute); the command table lists only what is available.
+- Clearer review and spending-limit wording (limits are checked every minute); the command table lists only what is available.
 
 ## [0.1.53]
 
