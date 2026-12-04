@@ -13,11 +13,11 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [0.1.54]
 
-- Synced with the Apidly monorepo (0.1.53 to 0.1.54): clearer review and spending-limit wording (limits are checked every minute); the command table lists only what is available.
+- clearer review and spending-limit wording (limits are checked every minute); the command table lists only what is available.
 
 ## [0.1.53]
 
-- Synced with the Apidly monorepo (0.1.51 to 0.1.53): `apidly plans public`, `apidly functions`, optional client keys, named errors for a mistyped or valueless global option, `--yes` off a terminal is a usage error (exit 2), Idempotency-Key on creating requests.
+- `apidly plans public`, `apidly functions`, optional client keys, named errors for a mistyped or valueless global option, `--yes` off a terminal is a usage error (exit 2), Idempotency-Key on creating requests.
 
 ## [0.1.51]
 
