@@ -9,7 +9,7 @@
 
 > **Status:** pre-1.0. Install from https://apidly.com/downloads; the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
 
-Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
+Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
 Command-line tool for Apidly Cloud. Deploy and manage GPU servers, serverless endpoints, storage, keys, budget and billing from your terminal or a script. It covers every operation of the public API.
 
