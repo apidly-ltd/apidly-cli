@@ -143,6 +143,23 @@ export function withOptionHint(message, options) {
 }
 
 /**
+ * The words that follow the group name in its usage lines (`apidly webhooks rotate-secret ID` gives `rotate-secret`),
+ * for groups that do not list `subcommands`.
+ * @param {{ name: string, usage?: string[] }} group
+ */
+function usageSubcommands(group) {
+  const re = new RegExp(`^apidly ${group.name} ([a-z][a-z-]*)(?: |$)`);
+  const words = new Set();
+  for (const line of group.usage ?? []) {
+    const w = re.exec(line)?.[1];
+    if (w) {
+      words.add(w);
+    }
+  }
+  return [...words];
+}
+
+/**
  * `Unknown servers command "lsit".` from a command, with the closest subcommand (or shortcut) of that group named.
  * @param {string} message
  */
@@ -153,7 +170,7 @@ export function withSubcommandHint(message) {
     return message;
   }
   const names = [
-    ...(group.subcommands ?? []),
+    ...(group.subcommands ?? usageSubcommands(group)),
     ...Object.entries(group.routes ?? {})
       .filter(([, t]) => !commands.find((c) => c.name === t)?.hidden)
       .map(([w]) => w),

@@ -815,11 +815,11 @@ export const commands = [
       },
       "min-down": {
         type: "string",
-        description: "Minimum download Mbps (filtered by the API)",
+        description: "Minimum inbound bandwidth, Mbps (filtered by the API)",
       },
       "min-up": {
         type: "string",
-        description: "Minimum upload Mbps (filtered by the API)",
+        description: "Minimum outbound bandwidth, Mbps (filtered by the API)",
       },
       "min-cuda": {
         type: "string",
@@ -827,13 +827,11 @@ export const commands = [
       },
       "direct-ports": {
         type: "boolean",
-        description:
-          "Only machines with directly reachable ports (filtered by the API)",
+        description: "Require direct port access (filtered by the API)",
       },
       reliability: {
         type: "string",
-        description:
-          "Set to high to use only high-reliability machines (filtered by the API)",
+        description: "Filter by reliability tier: high (filtered by the API)",
       },
       "max-price": {
         type: "string",
@@ -850,7 +848,7 @@ export const commands = [
       },
       hosting: {
         type: "string",
-        description: "datacenter, independent or any (filtered by the API)",
+        description: "Filter by infrastructure tier (filtered by the API)",
       },
       "min-perf": {
         type: "string",
@@ -1723,7 +1721,7 @@ export const commands = [
       "apidly servers [--status S[,S]] [--pricing on_demand|interruptible] [--search TEXT] [--tag TAG[,TAG]] [--include-destroyed] [--limit N | --all] [--watch]",
       "apidly servers show ID",
       "apidly servers rename ID LABEL",
-      'apidly servers note ID "TEXT" | --clear   (your own note, plain text up to 2,000 characters; never sent to the host)',
+      'apidly servers note ID "TEXT" | --clear   (your own note, plain text up to 2,000 characters; stored in Apidly only, never written to the server)',
       "apidly servers tag ID [ID...] [--add TAG ...] [--remove TAG ...]   (several IDs: one call, up to 100 servers)",
       "apidly servers bulk start|stop|restart|destroy ID [ID...] [--force] [--yes]   (one call for up to 100 servers; each gets its own result)",
       "apidly servers bulk start|stop|restart|destroy --tag TAG[,TAG] [--preview] [--force] [--yes]   (every server that carries all the tags, up to 100; --preview lists them and changes nothing)",
@@ -2288,7 +2286,7 @@ export const commands = [
     usage: [
       "apidly deploy -f FILE.json [--label L] [--env K=V ...] [...any option below overrides the file]   (a launch file from `apidly servers export ID`)",
       "apidly deploy --plan SLUG --template SLUG [--disk GB] [--ssh-key ID ...] [--label L] [--tag TAG ...] [--env K=V ...] [--env-file FILE] [--var-set NAME ...] [--interruptible] [--web-terminal] [--self-stop] [--fallback-plan SLUG ...] [--volume ID --mount PATH] [--count N] [--wait] [--idempotency-key KEY] [--expected-price USD] [--yes] [--dry-run]",
-      "  placement: [--region na|eu|ap|other] [--hosting datacenter|independent] [--reliability LEVEL] [--min-cpu N] [--min-ram GB] [--min-down MBPS] [--min-up MBPS] [--min-cuda MAJOR] [--direct-ports] [--cpu FAMILY] [--min-disk-speed MBPS] [--min-pcie GBPS] [--static-ip]",
+      "  placement: [--region na|eu|ap|other] [--hosting TIER] [--reliability LEVEL] [--min-cpu N] [--min-ram GB] [--min-down MBPS] [--min-up MBPS] [--min-cuda MAJOR] [--direct-ports] [--cpu FAMILY] [--min-disk-speed MBPS] [--min-pcie GBPS] [--static-ip]",
     ],
     options: {
       file: {
@@ -2348,7 +2346,7 @@ export const commands = [
       interruptible: {
         type: "boolean",
         description:
-          "Cheaper price; the server can be paused when demand rises",
+          "Cheaper price; the server can be paused when the capacity is needed",
       },
       "on-demand": {
         type: "boolean",
@@ -3131,7 +3129,7 @@ export const commands = [
     summary: "What you were charged",
     usage: [
       "apidly usage [--from DATE] [--to DATE] [--by-day] [--limit N]",
-      "apidly usage --by template|tag|gpu|member|api-key|day|instance [--from DATE] [--to DATE]",
+      "apidly usage --by template|tag|gpu|member|api-key|day|server [--from DATE] [--to DATE]",
       "apidly usage --server ID [--by-day] [--from DATE] [--to DATE]   (one server's charges, per day with --by-day)",
     ],
     options: {
@@ -3147,17 +3145,18 @@ export const commands = [
       by: {
         type: "string",
         description:
-          "Group by instance, day, gpu, member, template, tag (a server with several tags counts under each) or api-key (the key each server was launched with)",
+          "Group by server, day, gpu, member, template, tag (a server with several tags counts under each) or api-key (the key each server was launched with)",
       },
       server: {
         type: "string",
         description:
-          "Only this server's compute and disk charges (with --by instance or day)",
+          "Only this server's compute and disk charges (with --by server or day)",
       },
       ...LIST_OPTIONS,
     },
     async run(ctx, { values }) {
       const BY = [
+        "server",
         "instance",
         "day",
         "gpu",
@@ -3182,7 +3181,9 @@ export const commands = [
           groupBy:
             values.by === "api-key"
               ? "apiKey"
-              : (values.by ?? (values["by-day"] ? "day" : undefined)),
+              : values.by === "server"
+                ? "instance"
+                : (values.by ?? (values["by-day"] ? "day" : undefined)),
           serverId: values.server,
         },
         pageArgs(values, Number.POSITIVE_INFINITY)

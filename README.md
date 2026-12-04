@@ -21,9 +21,9 @@ Download the CLI from apidly.com, check it against the checksum list and install
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
-curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.53.tgz
-grep -F apidly-cli-0.1.53.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
-npm install -g ./apidly-cli-0.1.53.tgz
+curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.56.tgz
+grep -F apidly-cli-0.1.56.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
+npm install -g ./apidly-cli-0.1.56.tgz
 apidly --help
 ```
 

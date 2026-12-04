@@ -232,6 +232,24 @@ describe("usage --by api-key", () => {
     expect(r.out).toContain("API KEY");
     expect(r.out).toContain("ci");
   });
+
+  it("usage --by server groups by server (the API calls it instance)", async () => {
+    const s = stub({
+      "GET /usage": {
+        body: {
+          from: "2026-11-01T00:00:00.000Z",
+          to: "2026-11-24T00:00:00.000Z",
+          groupBy: "instance",
+          rows: [],
+          nextCursor: null,
+          totalUsd: "0",
+        },
+      },
+    });
+    const r = await run(["usage", "--by", "server"], { fetch: s.fn });
+    expect(r.code).toBe(0);
+    expect(s.calls[0]?.url.searchParams.get("groupBy")).toBe("instance");
+  });
 });
 
 describe("model API request fields", () => {

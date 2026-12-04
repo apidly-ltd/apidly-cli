@@ -220,7 +220,7 @@
           "maximum": 2000
         },
         "pricing": {
-          "description": "on_demand (default) or interruptible (cheaper; the server can be paused when demand rises).",
+          "description": "on_demand (default) or interruptible (cheaper; the server can be paused when the capacity is needed).",
           "type": "string",
           "enum": ["on_demand", "interruptible"]
         },
@@ -231,11 +231,12 @@
           "properties": {
             "region": { "type": "string", "enum": ["na", "eu", "ap", "other"] },
             "hosting": {
+              "description": "Filter by infrastructure tier.",
               "type": "string",
               "enum": ["datacenter", "independent"]
             },
             "reliability": {
-              "description": "high: only high-reliability machines.",
+              "description": "Filter by reliability tier: high.",
               "type": "string",
               "enum": ["high"]
             },
@@ -261,7 +262,7 @@
               "maximum": 30
             },
             "direct_ports": {
-              "description": "Only machines with directly reachable ports.",
+              "description": "Require direct port access.",
               "type": "boolean"
             },
             "cpu_family": {

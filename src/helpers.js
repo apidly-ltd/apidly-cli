@@ -546,19 +546,22 @@ export const shellQuote = (a) =>
 /** Placement options shared by `deploy`, `endpoints create` and `groups`. */
 export const CONSTRAINT_OPTIONS = /** @type {const} */ ({
   region: { type: "string", description: "na, eu, ap or other" },
-  hosting: { type: "string", description: "datacenter or independent" },
+  hosting: { type: "string", description: "Filter by infrastructure tier" },
   reliability: {
     type: "string",
-    description: "Set to high to use only high-reliability machines",
+    description: "Filter by reliability tier: high",
   },
   "min-cpu": { type: "string", description: "Minimum CPU cores, 1 to 512" },
   "min-ram": { type: "string", description: "Minimum RAM in GB, 1 to 4096" },
-  "min-down": { type: "string", description: "Minimum download Mbps" },
-  "min-up": { type: "string", description: "Minimum upload Mbps" },
+  "min-down": {
+    type: "string",
+    description: "Minimum inbound bandwidth, Mbps",
+  },
+  "min-up": { type: "string", description: "Minimum outbound bandwidth, Mbps" },
   "min-cuda": { type: "string", description: "Minimum CUDA major, 11 to 30" },
   "direct-ports": {
     type: "boolean",
-    description: "Only machines with directly reachable ports",
+    description: "Require direct port access",
   },
   cpu: {
     type: "string",
@@ -636,7 +639,7 @@ export function buildConstraints(values) {
     values.hosting &&
     !["datacenter", "independent"].includes(values.hosting)
   ) {
-    throw new UsageError("--hosting must be datacenter or independent.");
+    throw new UsageError("--hosting is not a valid infrastructure tier.");
   }
   if (values.reliability && values.reliability !== "high") {
     throw new UsageError("--reliability must be high.");

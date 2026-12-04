@@ -145,6 +145,9 @@ describe("did you mean", () => {
     expect(
       withSubcommandHint('Unknown volumes command "delete". Run x.')
     ).toContain("`apidly volumes rm`");
+    expect(
+      withSubcommandHint('Unknown webhooks command "rotate-secrt". Run x.')
+    ).toContain("`apidly webhooks rotate-secret`");
     expect(withSubcommandHint('Unknown nosuch command "x". Run x.')).toBe(
       'Unknown nosuch command "x". Run x.'
     );

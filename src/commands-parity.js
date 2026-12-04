@@ -291,7 +291,7 @@ export function parityCommands() {
         "Write your servers, volumes and SSH keys as an apidly.yaml file, or download usage, ledger or activity as a CSV file",
       usage: [
         "apidly export [stack] [--stack NAME] [--out FILE]",
-        "apidly export usage [--group-by instance|day|gpu|member|template|tag|detail] [--from DATE] [--to DATE] [--out FILE]",
+        "apidly export usage [--group-by server|day|gpu|member|template|tag|detail] [--from DATE] [--to DATE] [--out FILE]",
         "apidly export ledger [--type TYPE] [--from DATE] [--to DATE] [--out FILE]",
         "apidly export activity [--category C] [--actor ID] [--from DAY] [--to DAY] [--out FILE]",
       ],
@@ -304,7 +304,7 @@ export function parityCommands() {
         },
         "group-by": {
           type: "string",
-          description: "usage: how rows are grouped (default instance)",
+          description: "usage: how rows are grouped (default server)",
         },
         type: {
           type: "string",
@@ -351,7 +351,12 @@ export function parityCommands() {
             kind,
             ...range,
             ...(kind === "usage"
-              ? { groupBy: values["group-by"] }
+              ? {
+                  groupBy:
+                    values["group-by"] === "server"
+                      ? "instance"
+                      : values["group-by"],
+                }
               : { type: values.type }),
           });
           return saveOrPrint(ctx, values.out, text);
