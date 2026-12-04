@@ -275,7 +275,7 @@ export const WAIT_OPTIONS = /** @type {const} */ ({
 });
 
 /**
- * What a server that is being waited for is doing: its status, and while a machine is being prepared also that another
+ * What a server that is being waited for is doing: its status, and while hardware is being prepared also that another
  * one is being tried (the first did not start) or that the software image is downloading.
  * @param {any} server
  * @returns {string}
@@ -578,7 +578,7 @@ export const CONSTRAINT_OPTIONS = /** @type {const} */ ({
   },
   "static-ip": {
     type: "boolean",
-    description: "Only machines with a fixed IP address",
+    description: "Only hardware with a fixed IP address",
   },
 });
 
@@ -766,7 +766,7 @@ export const microsToUsd = (/** @type {string} */ m) => {
 };
 
 /**
- * "Try instead:" lines for the in-stock plans the API offered (a 409 `plan_unavailable`, or a failed request), each with
+ * "Try instead:" lines for the available plans the API offered (a 409 `plan_unavailable`, or a failed request), each with
  * the exact command that requests it. `args` are the other `deploy` arguments to repeat (template, disk, label ...).
  * @param {{ planId: string, name: string, hourlyPriceMicros: string, hourlyPriceUsd?: string, withinAgreed?: boolean }[] | null | undefined} alternatives
  * @param {{ id: string, slug?: string }[]} plans

@@ -139,7 +139,7 @@ export function moreCommands() {
     {
       name: "avoided-machines",
       summary:
-        "Never place your servers on a machine again: mark one by its server, list, remove",
+        "Stop placing your servers on a piece of hardware: mark one by its server, list, remove",
       usage: [
         "apidly avoided-machines",
         "apidly avoided-machines add SERVER [--reason TEXT]",
@@ -189,7 +189,7 @@ export function moreCommands() {
         const res = await client.avoidedMachines();
         return emit(ctx, res, () =>
           res.avoided.length === 0
-            ? "No avoided machines. Mark one with `apidly avoided-machines add SERVER`."
+            ? "No avoided hardware. Mark one with `apidly avoided-machines add SERVER`."
             : renderTable(
                 ["ID", "FROM SERVER", "LABEL", "REASON", "SINCE"],
                 res.avoided.map((/** @type {any} */ e) => [

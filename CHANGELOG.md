@@ -5,6 +5,10 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+## [0.1.58] - 2026-12-04
+
+- Clearer wording for availability and hardware messages.
+
 ## [0.1.57] - 2026-12-04
 
 - Product name in package descriptions and docs is now plain "Apidly"

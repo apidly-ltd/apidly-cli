@@ -811,7 +811,7 @@ export const commands = [
       },
       "static-ip": {
         type: "boolean",
-        description: "Only plans with a fixed-IP machine (filtered by the API)",
+        description: "Only plans with a fixed IP address (filtered by the API)",
       },
       "min-down": {
         type: "string",
@@ -1725,7 +1725,7 @@ export const commands = [
       "apidly servers tag ID [ID...] [--add TAG ...] [--remove TAG ...]   (several IDs: one call, up to 100 servers)",
       "apidly servers bulk start|stop|restart|destroy ID [ID...] [--force] [--yes]   (one call for up to 100 servers; each gets its own result)",
       "apidly servers bulk start|stop|restart|destroy --tag TAG[,TAG] [--preview] [--force] [--yes]   (every server that carries all the tags, up to 100; --preview lists them and changes nothing)",
-      "apidly servers auto-extend ID on|off   (move the server to a new machine shortly before its machine ends; disk contents are not moved)",
+      "apidly servers auto-extend ID on|off   (move the server to new hardware shortly before its hardware ends; disk contents are not moved)",
       "apidly servers keep-on-error ID on|off   (on: a fatal error the app prints while starting never closes the server; it stays running and charged)",
       "apidly servers events ID [--limit N | --all]",
       "apidly servers metrics ID [--range 1h|6h|24h|48h]",
@@ -2360,7 +2360,7 @@ export const commands = [
       vm: {
         type: "boolean",
         description:
-          "Launch a full virtual machine (a whole operating system, reached by SSH only; consumer GPUs, on-demand). Without --template it uses ubuntu-22-04-vm",
+          "Launch a full virtual machine (a whole operating system, reached by SSH only; on some GPU plans, on-demand). Without --template it uses ubuntu-22-04-vm",
       },
       "self-stop": {
         type: "boolean",
@@ -2378,7 +2378,7 @@ export const commands = [
         type: "string",
         multiple: true,
         description:
-          "Plan slug or id to try when the main plan has no machine, repeatable (up to 2)",
+          "Plan slug or id to try when the main plan has no hardware, repeatable (up to 2)",
       },
       volume: { type: "string", description: "Persistent volume id to mount" },
       mount: { type: "string", description: "Mount path for --volume" },
@@ -2452,7 +2452,7 @@ export const commands = [
         );
       }
       // With --fallback-plan the platform tries the next plan itself. Without it the API refuses an out-of-stock plan
-      // (nothing is created) and names in-stock plans like it, which become "Try instead" lines.
+      // (nothing is created) and names available plans like it, which become "Try instead" lines.
       const listedOutOfStock =
         plan.availability === "unavailable" &&
         (values["fallback-plan"] ?? []).length === 0;
@@ -2664,7 +2664,7 @@ export const commands = [
         return;
       }
       if (data.deployment?.status === "failed") {
-        // The launch failed at once (no machine): nothing runs and nothing is charged.
+        // The launch failed at once (no hardware): nothing runs and nothing is charged.
         throw new CliError(
           [
             `Request ${data.deployment.id} failed (${data.deployment.reason ?? "no_capacity"}). No server was created and nothing is charged.`,

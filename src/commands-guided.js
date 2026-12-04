@@ -85,7 +85,7 @@ async function findPublicKey(ctx, given) {
   return null;
 }
 
-/** The cheapest plan that is not out of stock, or null. @param {ReturnType<typeof api>} client */
+/** The cheapest plan that is not unavailable, or null. @param {ReturnType<typeof api>} client */
 async function cheapestInStock(client) {
   const { items } = await client.plans({ limit: 50 }, { sort: "price" });
   return (
@@ -452,7 +452,7 @@ async function pickGoal(ctx) {
       o.status === "ok" && o.fromHourlyUsd
         ? `  from ${rate(o.fromHourlyUsd)} per running hour, disk included`
         : o.status && o.status !== "ok"
-          ? "  nothing in stock right now"
+          ? "  nothing available right now"
           : "";
     return `  ${String(i + 1).padStart(2)}) ${o.id.padEnd(10)} ${o.title ?? ""}${price}`;
   });
@@ -645,7 +645,7 @@ export function guidedCommands() {
                   "Cheapest GPU now",
                   cheapest
                     ? `${cheapest.gpuCount}x ${cheapest.gpuModel} at ${rate(planAllIn(cheapest))}/h with its smallest disk${cheapest.diskGb ? ` (${cheapest.diskGb} GB)` : ""}, compute and disk (${cheapest.slug})`
-                    : "nothing in stock right now",
+                    : "nothing available right now",
                 ],
               ]),
               "",

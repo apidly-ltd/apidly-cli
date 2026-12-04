@@ -263,7 +263,7 @@ export function rootHelp() {
     "  3    `apidly plan --detailed-exitcode`: apply would change something",
     "  4    the key was refused or may not do this (HTTP 401, 403)",
     "  5    not enough balance (HTTP 402): add credit, then repeat",
-    "  6    nothing in stock fits (plan_unavailable, constraint_unavailable, no_capacity, template_hardware)",
+    "  6    nothing available fits (plan_unavailable, constraint_unavailable, no_capacity, template_hardware)",
     "  7    rate limited (HTTP 429): wait the seconds the message names",
     "  8    the API could not be reached or did not answer in time",
     "  9    the service had a problem (HTTP 5xx): retry in a moment",

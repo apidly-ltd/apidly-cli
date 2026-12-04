@@ -1009,7 +1009,7 @@ describe("first-run fixes (w48)", () => {
     expect(r.err).toContain(
       "Chat with an AI model  from $0.1674 per running hour, disk included"
     );
-    expect(r.err).toContain("nothing in stock right now");
+    expect(r.err).toContain("nothing available right now");
     expect(asked[0]).toBe("Pick 1-2 or a name: ");
     expect(
       api.calls

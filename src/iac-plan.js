@@ -96,7 +96,7 @@ export const defaultDisk = (plan, template) =>
   );
 
 /**
- * The cheapest plan that meets a `gpu:` block, and its price. Plans listed as out of stock are skipped.
+ * The cheapest plan that meets a `gpu:` block, and its price. Plans listed as unavailable are skipped.
  * @param {any[]} plans @param {NonNullable<ServerSpec["gpu"]>} gpu @param {any} template
  * @param {number | null} diskGb @param {"on_demand" | "interruptible"} pricing
  * @param {{ region?: string, hosting?: string } | null} [needs]

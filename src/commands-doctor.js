@@ -37,15 +37,15 @@ const RECENT_FAIL_HOURS = 24;
 /** A launch closed because of the template's own image: what to check (the API's `reason`). */
 const IMAGE_FAILURE_NOTE = /** @type {Record<string, string>} */ ({
   image_pull_failed:
-    " No machine could download the template's image: check its name and tag.",
+    " No hardware could download the template's image: check its name and tag.",
   registry_login_failed:
     " The image's registry refused the template's login: check the registry credentials (the token may be revoked, expired or without read access).",
   image_not_found:
-    " No machine could find the image: check the image name on the template (the spelling, and the registry address for a private image).",
+    " No hardware could find the image: check the image name on the template (the spelling, and the registry address for a private image).",
   image_tag_not_found:
     " The image exists, but not with the tag you set: check the tag on the template.",
   wrong_cpu_type:
-    " The image is built for a different CPU type than our machines (linux/amd64): use an image built for linux/amd64.",
+    " The image is built for a different CPU type than our hardware (linux/amd64): use an image built for linux/amd64.",
   command_not_found:
     " The start command was not found in the image: check the command and arguments on the template (use the full path of the program).",
   entry_not_executable:

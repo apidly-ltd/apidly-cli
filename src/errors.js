@@ -117,7 +117,7 @@ export const NEXT_STEPS = {
     "Check the id: `apidly status` lists your servers, `apidly <command> --help` the others.",
   invalid_state: "See the current state with `apidly status`.",
   plan_unavailable:
-    "See what is in stock with `apidly plans --sort price`, or let `apidly up GOAL` choose.",
+    "See what is available with `apidly plans --sort price`, or let `apidly up GOAL` choose.",
   constraint_unavailable:
     "Relax a placement flag, or let `apidly up GOAL` choose a plan that fits.",
   rental_ended:
@@ -138,7 +138,7 @@ export const NEXT_STEPS = {
   owner_debt_elsewhere:
     "The owner of this organization has an unpaid balance on another organization they own. Add credit to that organization in the console (the one you pay from here does not clear it), then try again.",
   no_capacity:
-    "No machine is free for this right now. Try again in a few minutes, or let `apidly up GOAL` choose another plan (`apidly plans --sort price` shows what is in stock).",
+    "No hardware is free for this right now. Try again in a few minutes, or let `apidly up GOAL` choose another plan (`apidly plans --sort price` shows what is available).",
   price_changed:
     "The price rose since it was shown. Nothing was created or charged. See today's price (for servers: `apidly deploy ... --dry-run`), then repeat the command, with `--expected-price USD` to agree to a price in advance.",
   quote_changed:

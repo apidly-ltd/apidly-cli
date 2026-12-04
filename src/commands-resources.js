@@ -520,7 +520,7 @@ export function resourceCommands() {
         "accept-expiry": {
           type: "boolean",
           description:
-            "Accept a term that ends after the machine's availability",
+            "Accept a term that ends after the hardware's availability",
         },
         "expected-total": {
           type: "string",
@@ -595,7 +595,7 @@ export function resourceCommands() {
         "accept-expiry": {
           type: "boolean",
           description:
-            "Accept a term that ends after the machine's availability",
+            "Accept a term that ends after the hardware's availability",
         },
         "expected-total": {
           type: "string",
@@ -783,7 +783,7 @@ export function resourceCommands() {
         plan: {
           type: "string",
           description:
-            "GPU plan (id or slug) the volume is for: it is created on a machine that offers this plan, and servers with it run there",
+            "GPU plan (id or slug) the volume is for: it is created on hardware that offers this plan, and servers with it run there",
         },
         region: {
           type: "string",
@@ -856,7 +856,7 @@ export function resourceCommands() {
         "max-minutes": {
           type: "string",
           description:
-            "import: the import machine is destroyed after this many minutes (10 to 360, default 60)",
+            "import: the import server is destroyed after this many minutes (10 to 360, default 60)",
         },
         dest: {
           type: "string",
@@ -982,7 +982,7 @@ export function resourceCommands() {
           }
           if (typeof values.plan !== "string" || values.plan === "") {
             throw new UsageError(
-              "--plan PLAN is required: a volume lives on one machine, so it is created on a machine that offers the GPU plan you will use. See `apidly plans`."
+              "--plan PLAN is required: a volume lives on one set of hardware, so it is created on hardware that offers the GPU plan you will use. See `apidly plans`."
             );
           }
           const { offer } = await client.volumeOptions(size, values.plan);
@@ -1051,7 +1051,7 @@ export function resourceCommands() {
               : source.planId;
           if (typeof plan !== "string" || plan === "") {
             throw new UsageError(
-              "--plan PLAN is required: this volume has no GPU plan, and a volume is created on a machine that offers the plan you will use. See `apidly plans`."
+              "--plan PLAN is required: this volume has no GPU plan, and a volume is created on hardware that offers the plan you will use. See `apidly plans`."
             );
           }
           const name =
@@ -4197,7 +4197,7 @@ function endpointsCommand() {
 export const UPLOAD_MOUNT = "/volume";
 
 /**
- * `apidly volumes upload`: a volume can only be reached from a server on its own machine, so this launches the
+ * `apidly volumes upload`: a volume can only be reached from a server on its own hardware, so this launches the
  * cheapest plan that can start there now with the volume mounted, copies with scp, and destroys the server, also
  * when the copy fails or is stopped. The customer pays for that server like any other (per second, shown first).
  * @param {import("./commands.js").Ctx} ctx @param {Record<string, any>} values @param {string} vid @param {string} local

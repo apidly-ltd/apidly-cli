@@ -67,7 +67,7 @@ export function buildSshConfig(servers, o = {}) {
         `  Port ${e.port}`,
         `  User ${e.user}`,
         ...(o.identity ? [`  IdentityFile ${o.identity}`] : []),
-        // A server that is recreated or moves to another machine gets a new host key; accept a first one, refuse a change.
+        // A server that is recreated or moves to other hardware gets a new host key; accept a first one, refuse a change.
         "  StrictHostKeyChecking accept-new",
         "  ServerAliveInterval 60",
       ].join("\n")

@@ -21,9 +21,9 @@ Download the CLI from apidly.com, check it against the checksum list and install
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
-curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.57.tgz
-grep -F apidly-cli-0.1.57.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
-npm install -g ./apidly-cli-0.1.57.tgz
+curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.58.tgz
+grep -F apidly-cli-0.1.58.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
+npm install -g ./apidly-cli-0.1.58.tgz
 apidly --help
 ```
 
@@ -82,7 +82,7 @@ Every command accepts `--json` (same as `--output json`), `-o, --output table|js
 | `apidly up` | One command from a goal to a running server (chat, images, notebook, train, api) |
 | `apidly status` | One screen: balance and runway, running servers and their cost, anything that needs you |
 | `apidly run` | Run an open model by name: we pick the template, the GPU and the disk, show the price, then start it |
-| `apidly avoided-machines` | Never place your servers on a machine again: mark one by its server, list, remove |
+| `apidly avoided-machines` | Stop placing your servers on a piece of hardware: mark one by its server, list, remove |
 | `apidly deployments` | List server requests, show one, cancel one, or launch one again |
 | `apidly balance` | Show the prepaid balance, burn rate and runway |
 | `apidly ledger` | List credits and charges, newest first |
@@ -159,7 +159,7 @@ Commands that remove something ask for confirmation on a terminal and need `--ye
 
 ## Exit codes and errors
 
-`0` success, `1` the command failed (any other API error, or a question declined), `2` it was typed wrongly, `3` `apidly plan --detailed-exitcode` found changes to apply, `4` the key was refused or may not do this (401, 403), `5` not enough balance (402), `6` nothing in stock fits (`plan_unavailable`, `constraint_unavailable`, `no_capacity`, `template_hardware`), `7` rate limited (429), `8` the API could not be reached or did not answer in time, `9` the service had a problem (5xx), `130` Ctrl-C ended a wait (`--wait`, `apidly up`; the server is left as it is). API errors are explained in plain words: a rejected key says to run `apidly login`, a low balance gives the link to add credit, and a rate limit says how many seconds to wait. With `--json` or `--output yaml`, errors are printed to stderr as `{"error":{"code","message","status","requestId"}}` (the API's own message; `details` carries extra members such as `unmet` on `constraint_unavailable`, `retryAfter` is added on a rate limit, and `nextStep` names what to do for a known code such as `insufficient_balance`, `owner_debt_elsewhere`, `no_capacity` or `key_limit_reached`), also when the command or a flag was mistyped. The API key is never printed, not even inside an error or a `--debug` dump. `logs --follow` prints plain lines, so it refuses `--json`.
+`0` success, `1` the command failed (any other API error, or a question declined), `2` it was typed wrongly, `3` `apidly plan --detailed-exitcode` found changes to apply, `4` the key was refused or may not do this (401, 403), `5` not enough balance (402), `6` nothing available fits (`plan_unavailable`, `constraint_unavailable`, `no_capacity`, `template_hardware`), `7` rate limited (429), `8` the API could not be reached or did not answer in time, `9` the service had a problem (5xx), `130` Ctrl-C ended a wait (`--wait`, `apidly up`; the server is left as it is). API errors are explained in plain words: a rejected key says to run `apidly login`, a low balance gives the link to add credit, and a rate limit says how many seconds to wait. With `--json` or `--output yaml`, errors are printed to stderr as `{"error":{"code","message","status","requestId"}}` (the API's own message; `details` carries extra members such as `unmet` on `constraint_unavailable`, `retryAfter` is added on a rate limit, and `nextStep` names what to do for a known code such as `insufficient_balance`, `owner_debt_elsewhere`, `no_capacity` or `key_limit_reached`), also when the command or a flag was mistyped. The API key is never printed, not even inside an error or a `--debug` dump. `logs --follow` prints plain lines, so it refuses `--json`.
 
 The saved config (`config.json`) holds the key and is written readable only by you (mode 600); every command that uses it warns on stderr when it is readable by others.
 
