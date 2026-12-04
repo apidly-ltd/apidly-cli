@@ -2346,11 +2346,11 @@ export const commands = [
       interruptible: {
         type: "boolean",
         description:
-          "Cheaper price; the server can be paused when the capacity is needed",
+          "Cheaper price; the server can be interrupted (stopped) when the capacity is needed",
       },
       "on-demand": {
         type: "boolean",
-        description: "Fixed price, never paused (the default)",
+        description: "Fixed price, never interrupted (the default)",
       },
       "web-terminal": {
         type: "boolean",

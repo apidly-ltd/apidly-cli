@@ -5,6 +5,12 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+## [0.1.59] - 2026-12-04
+
+### Changed
+
+- `--interruptible` and `--on-demand` help: an interruptible server can be interrupted (stopped) when the capacity is needed; on-demand is never interrupted.
+
 ## [0.1.58] - 2026-12-04
 
 - Clearer wording for availability and hardware messages.

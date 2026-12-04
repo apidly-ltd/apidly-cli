@@ -220,7 +220,7 @@
           "maximum": 2000
         },
         "pricing": {
-          "description": "on_demand (default) or interruptible (cheaper; the server can be paused when the capacity is needed).",
+          "description": "on_demand (default) or interruptible (cheaper; the server can be interrupted (stopped) when the capacity is needed).",
           "type": "string",
           "enum": ["on_demand", "interruptible"]
         },
