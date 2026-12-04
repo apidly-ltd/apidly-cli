@@ -566,7 +566,7 @@ describe("deploy", () => {
       { fetch: fn }
     );
     expect(r.code).toBe(0);
-    expect(r.out).toContain("Our team reviews some new servers");
+    expect(r.out).toContain("Apidly reviews some new servers");
     expect(r.out).not.toContain("owner or admin");
     const post = calls.find((c) => c.method === "POST");
     expect(post?.body).toMatchObject({

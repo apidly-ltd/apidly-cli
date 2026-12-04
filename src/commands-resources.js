@@ -3108,7 +3108,7 @@ function endpointsCommand() {
       "monthly-cap": {
         type: "string",
         description:
-          "Hard monthly spending cap in USD (the endpoint pauses itself at it), or none",
+          "Monthly spending limit in USD (checked every minute; the endpoint pauses itself at it, so a month can end a few minutes of usage above it), or none",
       },
       "resume-at-new-month": {
         type: "string",

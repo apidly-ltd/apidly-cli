@@ -408,11 +408,11 @@ export async function waitRunning(ctx, serverId, timeoutSec, leftRunning) {
 }
 
 /**
- * What a request that waits for our team's review means (not an approval inside the customer's organization).
+ * What a request that waits for Apidly's review means (not an approval inside the customer's organization).
  * @param {string | undefined} id
  */
 export const reviewLines = (id) => [
-  `Our team reviews some new servers before they start, and request ${id} is waiting for that review. No server exists and nothing is charged yet; we e-mail you when it is decided.`,
+  `Apidly reviews some new servers before they start, and request ${id} is waiting for that review. No server exists and nothing is charged yet; we e-mail you when it is decided.`,
   `Check with \`apidly status\`, or cancel it with \`apidly deployments cancel ${id}\`.`,
 ];
 
@@ -882,7 +882,7 @@ export function guidedCommands() {
                 sshKeyIds,
                 env: {},
                 tags: ["quick-start"],
-                // Kept with the request when our team reviews it first, so the stop is not lost (older APIs ignore it).
+                // Kept with the request when Apidly reviews it first, so the stop is not lost (older APIs ignore it).
                 // An explicit `{}` when it is off, so the organization's default stop is not added by the API either.
                 automation: autoStop ? { maxRuntimeHours: stopHours } : {},
               },

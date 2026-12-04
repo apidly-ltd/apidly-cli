@@ -957,7 +957,7 @@ describe("first-run fixes (w48)", () => {
     );
     expect(api.calls.some((c) => c.method === "PUT")).toBe(false);
     expect(r.out).toContain(
-      "Our team reviews some new servers before they start"
+      "Apidly reviews some new servers before they start"
     );
     expect(r.out).toContain("Automatic stop: saved with the request");
     expect(r.out).not.toContain("owner or admin");

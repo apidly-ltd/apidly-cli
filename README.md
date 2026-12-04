@@ -135,13 +135,6 @@ Every command accepts `--json` (same as `--output json`), `-o, --output table|js
 | `apidly doctor` | Check your setup (version, config, key, API, balance, SSH, completion) and say how to fix what is wrong |
 | `apidly update` | Check for a newer CLI and install it (checksum verified) |
 | `apidly completion` | Print a shell completion script (bash, zsh or fish) |
-| `apidly model` | Call the per-token Model API: list models, chat, complete text, embed (not available on every account yet) |
-| `apidly gateway` | HTTPS addresses of a server's ports: list, add, public or private, IP allowlist, domains (not available on every account yet) |
-| `apidly quote` | Price the reserved terms (1, 3 or 6 months) for a running server (not available on every account yet) |
-| `apidly reserve` | Reserve a running server for 1, 3 or 6 months at a lower hourly price (not available on every account yet) |
-| `apidly extend` | Add 1, 3 or 6 months to a server's active reservation (priced by `apidly quote ID`) (not available on every account yet) |
-| `apidly reservations` | List reserved terms, or end one early (not available on every account yet) |
-| `apidly cloud-connections` | List, add or remove cloud storage connections (S3-compatible or B2) (not available on every account yet) |
 | `apidly referrals` | Show your referral code and statistics (not available on every account yet) |
 | `apidly alerts` | Notify-only alerts: GPU idle, disk or GPU memory full, server stopped, spend today (not available on every account yet) |
 | `apidly sub-accounts` | List, create, limit, pause, resume and close sub-accounts of your organization (not available on every account yet) |
