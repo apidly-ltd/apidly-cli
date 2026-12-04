@@ -11,7 +11,7 @@
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
-Command-line tool for Apidly Cloud. Deploy and manage GPU servers, serverless endpoints, storage, keys, budget and billing from your terminal or a script. It covers every operation of the public API.
+Command-line tool for Apidly. Deploy and manage GPU servers, serverless endpoints, storage, keys, budget and billing from your terminal or a script. It covers every operation of the public API.
 
 Requires Node 18 or newer. No runtime dependencies.
 

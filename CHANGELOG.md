@@ -5,6 +5,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+- Product name in package descriptions and docs is now plain "Apidly"
 - Documentation: contributing guide (bug reports, proposing changes, coding style, test policy), status note and CodeQL / OpenSSF Scorecard badges in the README.
 
 ## [0.1.56]

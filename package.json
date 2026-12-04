@@ -1,7 +1,7 @@
 {
   "name": "@apidly/cli",
   "version": "0.1.56",
-  "description": "Command-line tool for Apidly Cloud: deploy and manage GPU servers from your terminal.",
+  "description": "Command-line tool for Apidly: deploy and manage GPU servers from your terminal.",
   "keywords": [
     "gpu",
     "ai",
