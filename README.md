@@ -13,6 +13,8 @@ Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD:
 
 Command-line tool for Apidly. Deploy and manage GPU servers, serverless endpoints, storage, keys, budget and billing from your terminal or a script. It covers every operation of the public API.
 
+![An apidly CLI session: init, plans, deploy and ssh](./docs/cli-session.svg)
+
 Requires Node 18 or newer. No runtime dependencies.
 
 ## Install
