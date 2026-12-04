@@ -50,7 +50,7 @@ describe("robustness", () => {
 
   it("destroy refuses without a terminal unless --yes is given", async () => {
     const r = await run(["destroy", "srv_1"]);
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(r.err).toContain("--yes");
   });
 

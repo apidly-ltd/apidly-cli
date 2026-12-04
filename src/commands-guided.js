@@ -255,7 +255,7 @@ export async function runForAll(ctx, values, action, each) {
   }
   if (!values.yes) {
     if (!ctx.interactive) {
-      throw new CliError(
+      throw new UsageError(
         `Not a terminal. Pass --yes to ${action} ${servers.length} server${servers.length === 1 ? "" : "s"} without asking.`
       );
     }

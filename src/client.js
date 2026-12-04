@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { CLI_VERSION } from "./constants.js";
 import {
   ApiError,
@@ -370,8 +371,11 @@ export function createClient({
     openapiUrl: () => `${apiUrl}/api/v1/openapi.json`,
     openapi: () => request("GET", "/openapi.json", { anonymous: true }),
     teamRoles: () => request("GET", "/team/roles"),
-    createRole: (/** @type {unknown} */ body) =>
-      request("POST", "/team/roles", { body }),
+    createRole: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/team/roles", {
+        body,
+        idempotencyKey: key,
+      }),
     updateRole: (/** @type {string} */ rid, /** @type {unknown} */ body) =>
       request("PATCH", `/team/roles/${id(rid)}`, { body }),
     deleteRole: (/** @type {string} */ rid) =>
@@ -398,11 +402,19 @@ export function createClient({
     ) => list("/support/tickets", "tickets", q, o),
     ticket: (/** @type {string} */ tid) =>
       request("GET", `/support/tickets/${id(tid)}`),
-    openTicket: (/** @type {unknown} */ body) =>
-      request("POST", "/support/tickets", { body }),
-    replyTicket: (/** @type {string} */ tid, /** @type {string} */ message) =>
+    openTicket: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/support/tickets", {
+        body,
+        idempotencyKey: key,
+      }),
+    replyTicket: (
+      /** @type {string} */ tid,
+      /** @type {string} */ message,
+      key = randomUUID()
+    ) =>
       request("POST", `/support/tickets/${id(tid)}/messages`, {
         body: { message },
+        idempotencyKey: key,
       }),
     closeTicket: (/** @type {string} */ tid) =>
       request("POST", `/support/tickets/${id(tid)}/close`),
@@ -482,8 +494,11 @@ export function createClient({
       request("GET", "/alerts", { query }),
     getAlert: (/** @type {string} */ aid) =>
       request("GET", `/alerts/${id(aid)}`),
-    createAlert: (/** @type {unknown} */ body) =>
-      request("POST", "/alerts", { body }),
+    createAlert: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/alerts", {
+        body,
+        idempotencyKey: key,
+      }),
     updateAlert: (/** @type {string} */ aid, /** @type {unknown} */ body) =>
       request("PATCH", `/alerts/${id(aid)}`, { body }),
     deleteAlert: (/** @type {string} */ aid) =>
@@ -585,8 +600,15 @@ export function createClient({
     ) => request("POST", "/credit-transfers", { body, idempotencyKey: key }),
     planHistory: (/** @type {string} */ pid) =>
       request("GET", `/plans/${id(pid)}/history`),
-    shareTemplate: (/** @type {string} */ tid, /** @type {unknown} */ body) =>
-      request("POST", `/templates/${id(tid)}/share`, { body }),
+    shareTemplate: (
+      /** @type {string} */ tid,
+      /** @type {unknown} */ body,
+      key = randomUUID()
+    ) =>
+      request("POST", `/templates/${id(tid)}/share`, {
+        body,
+        idempotencyKey: key,
+      }),
     unshareTemplate: (
       /** @type {string} */ tid,
       /** @type {string | undefined} */ shareId
@@ -605,8 +627,10 @@ export function createClient({
       /** @type {string} */ sid,
       /** @type {{ from?: string, to?: string }} */ q
     ) => request("GET", `/servers/${id(sid)}/usage`, { query: q }),
-    duplicateTemplate: (/** @type {string} */ tid) =>
-      request("POST", `/templates/${id(tid)}/duplicate`),
+    duplicateTemplate: (/** @type {string} */ tid, key = randomUUID()) =>
+      request("POST", `/templates/${id(tid)}/duplicate`, {
+        idempotencyKey: key,
+      }),
     /** A private template from the launch settings of server `sid` (secret values are not copied). */
     saveServerTemplate: (
       /** @type {string} */ sid,
@@ -967,6 +991,72 @@ export function createClient({
       /** @type {any} */ o,
       /** @type {Record<string, unknown>} */ q = {}
     ) => list("/plans", "plans", q, o),
+    /** The public price list (`GET /public/plans`): readable without a key. */
+    publicPlans: (/** @type {Record<string, unknown>} */ q = {}) =>
+      request("GET", "/public/plans", { query: q }),
+    /** The per-token Model API: models with prices, then chat, completion and embedding calls (OpenAI wire format). */
+    modelApiModels: () => request("GET", "/models"),
+    modelApiChat: (/** @type {unknown} */ body) =>
+      request("POST", "/chat/completions", { body }),
+    modelApiComplete: (/** @type {unknown} */ body) =>
+      request("POST", "/completions", { body }),
+    modelApiEmbed: (/** @type {unknown} */ body) =>
+      request("POST", "/embeddings", { body }),
+    /**
+     * A streamed chat (`/chat/completions`) or text (`/completions`) call: the `data:` chunks of the answer as parsed
+     * objects, ending at `[DONE]`. `body` gets `stream: true`. A refusal throws an `ApiError`.
+     */
+    async *modelApiStream(
+      /** @type {"/chat/completions" | "/completions"} */ path,
+      /** @type {Record<string, unknown>} */ body,
+      /** @type {{ signal?: AbortSignal }} */ o = {}
+    ) {
+      /** @type {Record<string, string>} */
+      const headers = {
+        accept: "text/event-stream",
+        "content-type": "application/json",
+        "user-agent": `apidly-cli/${CLI_VERSION}`,
+      };
+      if (apiKey) {
+        headers.authorization = `Bearer ${apiKey}`;
+      }
+      const res = await fetchImpl(new URL(`${apiUrl}/api/v1${path}`), {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ ...body, stream: true }),
+        signal: o.signal,
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        /** @type {any} */
+        let data = null;
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          data = null;
+        }
+        throw new ApiError({
+          status: res.status,
+          code: data?.error?.code ?? `http_${res.status}`,
+          message:
+            data?.error?.message ??
+            `The request failed with HTTP ${res.status}${res.statusText ? ` (${res.statusText})` : ""}.`,
+          retryAfter: retryAfterSeconds(res.headers.get("retry-after")),
+          requestId: res.headers.get("x-request-id") ?? data?.error?.requestId,
+          details: errorDetails(data?.error),
+        });
+      }
+      for await (const ev of parseSse(res.body)) {
+        if (ev.data.trim() === "[DONE]") {
+          return;
+        }
+        try {
+          yield JSON.parse(ev.data);
+        } catch {
+          // A line that is not JSON is not a chunk; skip it.
+        }
+      }
+    },
     gpus: (/** @type {any} */ o) => list("/gpus", "gpus", {}, o),
     benchmarks: (
       /** @type {any} */ o,

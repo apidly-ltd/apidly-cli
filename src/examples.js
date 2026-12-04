@@ -20,6 +20,7 @@ export const EXAMPLES = Object.freeze({
     "apidly plans --gpu 4090 --sort price",
     "apidly plans --min-vram 48 --max-price 1.50 --region eu --available",
     "apidly plans history rtx-4090-1x",
+    "apidly plans public   # the public price list, no key needed",
     "apidly plans search 'vram>=24 gpus>=2 price<1.5 sort=perf_per_dollar'",
   ],
   templates: [
@@ -119,6 +120,11 @@ export const EXAMPLES = Object.freeze({
   benchmarks: ["apidly benchmarks --gpu 4090"],
   gpus: ["apidly gpus"],
   regions: ["apidly regions"],
+  model: [
+    "apidly model list",
+    'apidly model chat qwen2.5-7b-instruct "Explain KV cache in one paragraph" --max-tokens 200',
+    'apidly model embed bge-m3 "some text to embed"',
+  ],
   webhooks: [
     "apidly webhooks list",
     "apidly webhooks add https://example.com/hook --events server.running,server.stopped",

@@ -241,8 +241,8 @@ export function rootHelp() {
     "",
     "Exit codes:",
     "  0    success",
-    "  1    the command failed (any other API error, declined or not confirmed)",
-    "  2    usage error (unknown command or option, missing argument)",
+    "  1    the command failed (any other API error, or you declined the question)",
+    "  2    usage error (unknown command or option, missing argument, or --yes missing when there is no terminal to ask)",
     "  3    `apidly plan --detailed-exitcode`: apply would change something",
     "  4    the key was refused or may not do this (HTTP 401, 403)",
     "  5    not enough balance (HTTP 402): add credit, then repeat",
@@ -585,6 +585,8 @@ export async function main(argv, deps = {}) {
     }
     ctx = {
       out,
+      write:
+        deps.write ?? ((/** @type {string} */ s) => process.stdout.write(s)),
       err: errOut,
       env,
       fetch: deps.fetch ?? globalThis.fetch,

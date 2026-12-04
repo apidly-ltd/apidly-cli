@@ -151,6 +151,37 @@ describe("did you mean", () => {
   });
 });
 
+describe("destructive commands without a terminal", () => {
+  it("refuse with a usage error (exit 2) and name --yes, in text and JSON", async () => {
+    for (const argv of [
+      ["destroy", "ins_1"],
+      ["servers", "destroy", "ins_1"],
+    ]) {
+      const res = await run(argv);
+      expect(res.code).toBe(2);
+      expect(res.err).toContain("Pass --yes");
+    }
+    const json = await run(["destroy", "ins_1", "--json"]);
+    expect(json.code).toBe(2);
+    expect(JSON.parse(json.err).error.message).toContain("--yes");
+  });
+});
+
+describe("colour and escape codes", () => {
+  it("prints none to a pipe, with or without NO_COLOR", async () => {
+    for (const env of [{}, { NO_COLOR: "1" }]) {
+      for (const argv of [
+        ["--help"],
+        ["servers", "--help"],
+        ["completion", "bash"],
+      ]) {
+        const res = await run(argv, { env });
+        expect(res.out + res.err).not.toMatch(/\u001b/);
+      }
+    }
+  });
+});
+
 describe("help text", () => {
   it("starts every option description in one column, the global options included", () => {
     for (const c of commands.filter((x) => !x.hidden)) {

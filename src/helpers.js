@@ -10,6 +10,7 @@ import { envProblem } from "./launch-input.js";
 /**
  * @typedef {object} Ctx
  * @property {(s: string) => void} out stdout line writer
+ * @property {(s: string) => void} [write] stdout writer without a line break (streamed text); falls back to `out`
  * @property {(s: string) => void} err stderr line writer
  * @property {NodeJS.ProcessEnv} env
  * @property {typeof fetch} fetch
@@ -246,7 +247,7 @@ export async function confirm(
     await assertKeyMay(ctx, need.permission, need.what);
   }
   if (!ctx.interactive) {
-    throw new CliError(`Not a terminal. Pass ${flagHint} to continue.`);
+    throw new UsageError(`Not a terminal. Pass ${flagHint} to continue.`);
   }
   const a = (await ctx.ask(`${question} [y/N] `)).toLowerCase();
   if (a !== "y" && a !== "yes") {

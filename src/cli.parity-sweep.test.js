@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -231,5 +231,129 @@ describe("usage --by api-key", () => {
     expect(s.calls[0]?.url.searchParams.get("groupBy")).toBe("apiKey");
     expect(r.out).toContain("API KEY");
     expect(r.out).toContain("ci");
+  });
+});
+
+describe("model API request fields", () => {
+  const sse = (/** @type {unknown[]} */ chunks) =>
+    `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("")}data: [DONE]\n\n`;
+
+  it("plans public sends --min-vram as min_vram", async () => {
+    const s = stub({ "GET /public/plans": { body: { plans: [] } } });
+    const r = await run(["plans", "public", "--min-vram", "48"], {
+      fetch: s.fn,
+    });
+    expect(r.code).toBe(0);
+    expect(s.calls[0]?.url.searchParams.get("min_vram")).toBe("48");
+  });
+
+  it("chat sends max-completion-tokens, n and the tools file", async () => {
+    const s = stub({
+      "POST /chat/completions": {
+        body: { choices: [{ message: { content: "hi" } }] },
+      },
+    });
+    const file = join(dir, "tools.json");
+    const tools = [{ type: "function", function: { name: "f" } }];
+    await writeFile(file, JSON.stringify(tools));
+    const r = await run(
+      [
+        "model",
+        "chat",
+        "m",
+        "Hello",
+        "--max-completion-tokens",
+        "50",
+        "--n",
+        "2",
+        "--tools",
+        file,
+      ],
+      { fetch: s.fn }
+    );
+    expect(r.code).toBe(0);
+    expect(s.calls[0]?.body).toMatchObject({
+      max_completion_tokens: 50,
+      n: 2,
+      tools,
+    });
+    expect(s.calls[0]?.body.stream).toBeUndefined();
+  });
+
+  it("chat --stream prints the deltas as they arrive and asks for usage", async () => {
+    const s = stub({
+      "POST /chat/completions": {
+        text: sse([
+          { choices: [{ delta: { content: "Hel" } }] },
+          { choices: [{ delta: { content: "lo" } }] },
+        ]),
+      },
+    });
+    /** @type {string[]} */ const written = [];
+    const r = await run(
+      ["model", "chat", "m", "Hi", "--stream", "--include-usage"],
+      { fetch: s.fn, write: (/** @type {string} */ t) => written.push(t) }
+    );
+    expect(r.code).toBe(0);
+    expect(written.join("")).toBe("Hello\n");
+    expect(s.calls[0]?.body).toMatchObject({
+      stream: true,
+      stream_options: { include_usage: true },
+    });
+  });
+
+  it("complete --stream with --json prints one chunk per line", async () => {
+    const s = stub({
+      "POST /completions": {
+        text: sse([{ choices: [{ text: "a" }] }, { choices: [{ text: "b" }] }]),
+      },
+    });
+    const r = await run(
+      ["model", "complete", "m", "p", "--stream", "--n", "1", "--json"],
+      { fetch: s.fn }
+    );
+    expect(r.out.split("\n")).toHaveLength(2);
+    expect(s.calls[0]?.body).toMatchObject({ stream: true, n: 1 });
+  });
+
+  it("embed sends dimensions and encoding_format, and refuses a wrong format", async () => {
+    const s = stub({
+      "POST /embeddings": {
+        body: { data: [{ index: 0, embedding: "AAAA" }] },
+      },
+    });
+    const r = await run(
+      [
+        "model",
+        "embed",
+        "m",
+        "t",
+        "--dimensions",
+        "256",
+        "--encoding-format",
+        "base64",
+      ],
+      { fetch: s.fn }
+    );
+    expect(r.code).toBe(0);
+    expect(s.calls[0]?.body).toMatchObject({
+      dimensions: 256,
+      encoding_format: "base64",
+    });
+    expect(r.out).toContain("base64 characters");
+    const bad = await run(
+      ["model", "embed", "m", "t", "--encoding-format", "hex"],
+      { fetch: s.fn }
+    );
+    expect(bad.code).not.toBe(0);
+  });
+
+  it("rejects a flag that belongs to another model command", async () => {
+    const s = stub({});
+    const r = await run(["model", "embed", "m", "t", "--stream"], {
+      fetch: s.fn,
+    });
+    expect(r.code).not.toBe(0);
+    expect(s.calls).toHaveLength(0);
   });
 });

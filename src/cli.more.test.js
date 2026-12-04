@@ -309,7 +309,7 @@ describe("ssh keys and templates", () => {
       "DELETE /ssh-keys/ssh_1": { body: { deleted: true } },
     });
     expect((await run(["ssh-keys", "rm", "ssh_1"], { fetch: fn })).code).toBe(
-      1
+      2
     );
     expect(calls).toHaveLength(0);
     expect(

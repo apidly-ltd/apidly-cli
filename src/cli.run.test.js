@@ -145,7 +145,7 @@ describe("apidly run", () => {
     const r = await run(["run", "Qwen/Qwen2.5-7B-Instruct"], {
       fetch: api.fetch,
     });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(r.err).toContain("Pass --yes");
     expect(api.calls.some((c) => c.path === "/servers")).toBe(false);
   });

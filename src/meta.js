@@ -59,7 +59,16 @@ export const COMMAND_META = {
   },
   plans: {
     group: "Plans and templates",
-    covers: ["GET /plans", "GET /plans/{id}/history"],
+    covers: ["GET /plans", "GET /plans/{id}/history", "GET /public/plans"],
+  },
+  model: {
+    group: "Plans and templates",
+    covers: [
+      "GET /models",
+      "POST /chat/completions",
+      "POST /completions",
+      "POST /embeddings",
+    ],
   },
   gpus: { group: "Plans and templates", covers: ["GET /gpus"] },
   benchmarks: { group: "Plans and templates", covers: ["GET /benchmarks"] },
@@ -551,6 +560,7 @@ export const LIMITED_COMMANDS = new Set([
   "cloud-connections",
   "referrals",
   "gateway",
+  "model",
   "sub-accounts",
   "credit-transfers",
   "sign-ins",

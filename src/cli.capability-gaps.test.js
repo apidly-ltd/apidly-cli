@@ -314,7 +314,7 @@ describe("update", () => {
       "GET /downloads/apidly-cli-99.0.0.tgz": { bytes: pkg },
     });
     const noYes = await run(["update"], { fetch: s.fn, runProcess }, {});
-    expect(noYes.code).toBe(1);
+    expect(noYes.code).toBe(2);
     expect(runProcess).not.toHaveBeenCalled();
 
     const ok = await run(

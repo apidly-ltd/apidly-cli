@@ -21,9 +21,9 @@ Download the CLI from apidly.com, check it against the checksum list and install
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
-curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.51.tgz
-grep -F apidly-cli-0.1.51.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
-npm install -g ./apidly-cli-0.1.51.tgz
+curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.53.tgz
+grep -F apidly-cli-0.1.53.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
+npm install -g ./apidly-cli-0.1.53.tgz
 apidly --help
 ```
 
@@ -135,6 +135,7 @@ Every command accepts `--json` (same as `--output json`), `-o, --output table|js
 | `apidly doctor` | Check your setup (version, config, key, API, balance, SSH, completion) and say how to fix what is wrong |
 | `apidly update` | Check for a newer CLI and install it (checksum verified) |
 | `apidly completion` | Print a shell completion script (bash, zsh or fish) |
+| `apidly model` | Call the per-token Model API: list models, chat, complete text, embed (not available on every account yet) |
 | `apidly gateway` | HTTPS addresses of a server's ports: list, add, public or private, IP allowlist, domains (not available on every account yet) |
 | `apidly quote` | Price the reserved terms (1, 3 or 6 months) for a running server (not available on every account yet) |
 | `apidly reserve` | Reserve a running server for 1, 3 or 6 months at a lower hourly price (not available on every account yet) |

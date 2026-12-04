@@ -277,7 +277,7 @@ describe("apidly up", () => {
     const r = await run(["up", "chat", "--budget", "0.50", "--hours", "3"], {
       fetch: api.fetch,
     });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(r.err).toContain("Pass --yes");
     const q = api.calls.find((c) => c.path === "/quickstart");
     expect(Object.fromEntries(q?.url.searchParams ?? [])).toEqual({
@@ -725,7 +725,7 @@ describe("stop --all and destroy --all", () => {
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out).server.id).toBe("ins_old");
     const n = await run(["destroy", "--all"], { fetch: fakeApi(routes).fetch });
-    expect(n.code).toBe(1);
+    expect(n.code).toBe(2);
     expect(n.err).toContain("Pass --yes to destroy 3 servers");
     expect((await run(["stop", "ins_1", "--all"])).code).toBe(2);
     expect((await run(["stop", "ins_1", "--older-than", "2h"])).code).toBe(2);

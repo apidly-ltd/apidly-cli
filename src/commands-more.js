@@ -54,6 +54,12 @@ import {
   shownOf,
 } from "./price-guard.js";
 
+/** USD per token as a string -> USD per million tokens, for the model table. @param {unknown} v */
+function perMillion(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? String(Math.round(n * 1e6 * 1e6) / 1e6) : "-";
+}
+
 const WEBHOOK_FORMATS = ["json", "slack", "discord", "teams"];
 /** `--format` of `webhooks add|update`, checked here so a typo is a usage error, not a 400. @param {unknown} v */
 function webhookFormat(v) {
@@ -113,6 +119,18 @@ export function usdToCents(v) {
     );
   }
   return Math.round(Number(v) * 100);
+}
+
+/**
+ * The `--tools` file of `model chat`: a JSON list of tool definitions.
+ * @param {import("./helpers.js").Ctx} ctx @param {string} file
+ */
+async function readToolsFile(ctx, file) {
+  const tools = await readJsonInput(ctx, file, "--tools");
+  if (!Array.isArray(tools)) {
+    throw new CliError(`${file} must hold a JSON list of tool definitions.`);
+  }
+  return tools;
 }
 
 /** @returns {Command[]} */
@@ -1013,6 +1031,203 @@ export function moreCommands() {
           "No regions yet.",
           ["REGION", "CODE", "SERVERS"],
           (r) => [r.region, r.regionCode ?? "-", r.servers]
+        );
+      },
+    },
+    {
+      name: "model",
+      summary:
+        "Call the per-token Model API: list models, chat, complete text, embed",
+      usage: [
+        "apidly model list",
+        "apidly model chat MODEL PROMPT [--system TEXT] [--max-tokens N] [--max-completion-tokens N] [--n N] [--tools FILE.json] [--stream] [--include-usage]",
+        "apidly model complete MODEL PROMPT [--max-tokens N] [--n N] [--stream] [--include-usage]",
+        "apidly model embed MODEL TEXT [--dimensions N] [--encoding-format float|base64]",
+      ],
+      subcommands: ["list", "chat", "complete", "embed"],
+      options: {
+        system: {
+          type: "string",
+          description: "chat: a system message placed before the prompt",
+        },
+        "max-tokens": {
+          type: "string",
+          description: "chat, complete: the most tokens to generate",
+        },
+        "max-completion-tokens": {
+          type: "string",
+          description:
+            "chat: the most tokens to generate, counting reasoning tokens (the newer name of --max-tokens)",
+        },
+        n: {
+          type: "string",
+          description: "chat, complete: how many answers to generate (1 to 8)",
+        },
+        tools: {
+          type: "string",
+          description:
+            "chat: a JSON file holding a list of tool (function) definitions, sent unchanged (- reads stdin)",
+        },
+        stream: {
+          type: "boolean",
+          description:
+            "chat, complete: print the answer as it is generated (with --json, one chunk per line)",
+        },
+        "include-usage": {
+          type: "boolean",
+          description:
+            "chat, complete: with --stream, ask for a last chunk with the token usage",
+        },
+        dimensions: {
+          type: "string",
+          description:
+            "embed: the length of each vector, for models that can shorten it",
+        },
+        "encoding-format": {
+          type: "string",
+          description: "embed: float (default) or base64",
+        },
+      },
+      async run(ctx, { values, positionals }) {
+        const [sub = "list", model, input] = positionals;
+        const client = api(ctx);
+        if (sub === "list") {
+          noExtra(positionals, 1);
+          const res = await client.modelApiModels();
+          return emit(ctx, res, () =>
+            (res.data ?? []).length === 0
+              ? "No models are available yet."
+              : renderTable(
+                  ["MODEL", "TYPE", "CONTEXT", "USD/M IN", "USD/M OUT"],
+                  res.data.map((/** @type {any} */ m) => [
+                    m.id,
+                    m.type ?? "-",
+                    m.context_length ?? "-",
+                    perMillion(m.pricing?.prompt),
+                    perMillion(m.pricing?.completion),
+                  ])
+                )
+          );
+        }
+        if (!["chat", "complete", "embed"].includes(sub)) {
+          throw new UsageError(
+            `Unknown model command "${sub}". Use list, chat, complete or embed.`
+          );
+        }
+        need(
+          positionals,
+          3,
+          sub === "embed" ? "model and text" : "model and prompt"
+        );
+        noExtra(positionals, 3);
+        /** @param {string} k */
+        const num = (k) =>
+          values[k] === undefined ? undefined : toNumber(values[k], `--${k}`);
+        /** @param {string[]} flags @param {...string} subs */
+        const only = (flags, ...subs) => {
+          for (const f of flags) {
+            if (values[f] !== undefined && !subs.includes(sub)) {
+              throw new UsageError(
+                `--${f} is for \`model ${subs.join("` and `model ")}\`.`
+              );
+            }
+          }
+        };
+        only(
+          ["max-tokens", "n", "stream", "include-usage"],
+          "chat",
+          "complete"
+        );
+        only(["max-completion-tokens", "tools", "system"], "chat");
+        only(["dimensions", "encoding-format"], "embed");
+        if (values["include-usage"] && !values.stream) {
+          throw new UsageError("--include-usage needs --stream.");
+        }
+        if (
+          values["encoding-format"] !== undefined &&
+          !["float", "base64"].includes(String(values["encoding-format"]))
+        ) {
+          throw new UsageError("--encoding-format must be float or base64.");
+        }
+        const maxTokens = num("max-tokens");
+        const common = {
+          ...(maxTokens === undefined ? {} : { max_tokens: maxTokens }),
+          ...(num("n") === undefined ? {} : { n: num("n") }),
+          ...(values.stream && values["include-usage"]
+            ? { stream_options: { include_usage: true } }
+            : {}),
+        };
+        if (sub === "embed") {
+          const res = await client.modelApiEmbed({
+            model,
+            input,
+            ...(num("dimensions") === undefined
+              ? {}
+              : { dimensions: num("dimensions") }),
+            ...(values["encoding-format"] === undefined
+              ? {}
+              : { encoding_format: values["encoding-format"] }),
+          });
+          return emit(ctx, res, () =>
+            (res.data ?? [])
+              .map((/** @type {any} */ d) =>
+                typeof d.embedding === "string"
+                  ? `${d.embedding.length} base64 characters (index ${d.index ?? 0})`
+                  : `${d.embedding?.length ?? 0} numbers (index ${d.index ?? 0})`
+              )
+              .join("\n")
+          );
+        }
+        const isChat = sub === "chat";
+        const body = isChat
+          ? {
+              model,
+              messages: [
+                ...(values.system
+                  ? [{ role: "system", content: String(values.system) }]
+                  : []),
+                { role: "user", content: input },
+              ],
+              ...common,
+              ...(num("max-completion-tokens") === undefined
+                ? {}
+                : { max_completion_tokens: num("max-completion-tokens") }),
+              ...(values.tools === undefined
+                ? {}
+                : { tools: await readToolsFile(ctx, values.tools) }),
+            }
+          : { model, prompt: input, ...common };
+        if (values.stream) {
+          const write = ctx.write ?? ((/** @type {string} */ s) => ctx.out(s));
+          let wrote = false;
+          for await (const chunk of client.modelApiStream(
+            isChat ? "/chat/completions" : "/completions",
+            body
+          )) {
+            if (ctx.output !== "table") {
+              ctx.out(JSON.stringify(chunk));
+              continue;
+            }
+            for (const c of chunk.choices ?? []) {
+              const text = isChat ? c.delta?.content : c.text;
+              if (typeof text === "string" && text !== "") {
+                write(text);
+                wrote = true;
+              }
+            }
+          }
+          if (ctx.output === "table" && wrote) {
+            write("\n");
+          }
+          return;
+        }
+        const res = isChat
+          ? await client.modelApiChat(body)
+          : await client.modelApiComplete(body);
+        return emit(ctx, res, () =>
+          isChat
+            ? (res.choices?.[0]?.message?.content ?? "")
+            : (res.choices?.[0]?.text ?? "")
         );
       },
     },

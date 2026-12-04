@@ -7,6 +7,10 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 - Documentation: contributing guide (bug reports, proposing changes, coding style, test policy), status note and CodeQL / OpenSSF Scorecard badges in the README.
 
+## [0.1.53]
+
+- Synced with the Apidly monorepo (0.1.51 to 0.1.53): `apidly model` (list, chat, complete, embed) for the per-token Model API, `apidly plans public`, `apidly functions`, optional client keys, named errors for a mistyped or valueless global option, `--yes` off a terminal is a usage error (exit 2), Idempotency-Key on creating requests.
+
 ## [0.1.51]
 
 - Initial public release of the source in this repository (Apidly CLI), licensed under the Apache License 2.0.

@@ -185,7 +185,7 @@ export async function confirmRecreate(ctx, values, ids) {
     return;
   }
   if (!ctx.interactive) {
-    throw new CliError(
+    throw new UsageError(
       "Not a terminal. Recreate erases every file on the server, /workspace included; pass --yes to recreate without asking."
     );
   }
@@ -750,9 +750,10 @@ export const commands = [
     usage: [
       "apidly plans [--gpu NAME] [--gpus N] [--tier T] [--min-vram GB] [--max-vram GB] [--min-gpus N] [--max-gpus N] [--min-ram GB] [--min-cpu N] [--min-disk GB] [--cpu FAMILY] [--min-disk-speed MBPS] [--min-pcie GBPS] [--static-ip] [--min-down MBPS] [--min-up MBPS] [--min-cuda MAJOR] [--direct-ports] [--reliability high] [--max-price USD_PER_HOUR] [--max-interruptible-price USD_PER_HOUR] [--region R] [--hosting H] [--min-perf INDEX] [--availability A] [--available] [--sort KEY] [--limit N]",
       "apidly plans history SLUG|ID",
+      "apidly plans public [--gpu NAME] [--min-vram GB]",
       "apidly plans search 'vram>=24 gpus>=2 price<1.5 region=eu sort=perf_per_dollar' [other flags]",
     ],
-    subcommands: ["history", "search"],
+    subcommands: ["history", "public", "search"],
     options: {
       query: {
         type: "string",
@@ -873,6 +874,29 @@ export const commands = [
     },
     async run(ctx, { values, positionals }) {
       const client = api(ctx);
+      if (positionals[0] === "public") {
+        noExtra(positionals, 1);
+        const list = await client.publicPlans({
+          gpu: values.gpu,
+          min_vram:
+            values["min-vram"] === undefined
+              ? undefined
+              : toNumber(values["min-vram"], "--min-vram"),
+        });
+        return emit(ctx, list, () =>
+          renderTable(
+            ["PLAN", "GPU", "VRAM", "VCPUS", "RAM", "USD/HOUR"],
+            (list.plans ?? []).map((/** @type {any} */ p) => [
+              p.id,
+              `${p.gpu_count}x ${p.gpu_model}`,
+              `${p.vram_gb} GB`,
+              p.vcpus,
+              `${p.ram_gb} GB`,
+              p.price_per_hour_usd,
+            ])
+          )
+        );
+      }
       if (positionals[0] === "history") {
         need(positionals, 2, "plan slug or id");
         noExtra(positionals, 2);
@@ -1970,7 +1994,7 @@ export const commands = [
           const n = dry.matched.length;
           if (!values.yes) {
             if (!ctx.interactive) {
-              throw new CliError(
+              throw new UsageError(
                 "Not a terminal. Pass --yes to act without asking, or --preview to list the servers."
               );
             }
@@ -2011,7 +2035,7 @@ export const commands = [
         }
         if (action === "destroy" && !values.yes) {
           if (!ctx.interactive) {
-            throw new CliError(
+            throw new UsageError(
               "Not a terminal. Pass --yes to destroy without asking."
             );
           }
@@ -2552,7 +2576,7 @@ export const commands = [
       ].join("\n");
       if (!(values.yes || values["dry-run"])) {
         if (!ctx.interactive) {
-          throw new CliError(
+          throw new UsageError(
             "Not a terminal. Pass --yes to deploy without asking."
           );
         }
@@ -2828,7 +2852,7 @@ export const commands = [
       const ids = positionals;
       if (!values.yes) {
         if (!ctx.interactive) {
-          throw new CliError(
+          throw new UsageError(
             "Not a terminal. Pass --yes to destroy without asking."
           );
         }

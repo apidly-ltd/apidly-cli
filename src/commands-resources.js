@@ -987,7 +987,7 @@ export function resourceCommands() {
           }
           const { offer } = await client.volumeOptions(size, values.plan);
           ctx.err(
-            `${arg}: ${size} GB for plan ${values.plan} in ${offer.region} at ${rate(offer.hourlyUsd ?? microsToUsd(offer.hourlyMicros))} per hour while it exists. Servers with this volume always run on that one machine; while its GPU is rented by someone else a server cannot start until it is free (see "apidly volumes availability ID").`
+            `${arg}: ${size} GB for plan ${values.plan} in ${offer.region} at ${rate(offer.hourlyUsd ?? microsToUsd(offer.hourlyMicros))} per hour while it exists. Servers with this volume always run on that one machine; while its GPU is in use by someone else a server cannot start until it is free (see "apidly volumes availability ID").`
           );
           await confirm(ctx, values, "Create the volume?");
           const { volume } = await client.createVolume({
@@ -1086,7 +1086,7 @@ export function resourceCommands() {
           const { volume } = await client.volume(/** @type {string} */ (arg));
           if (!values.yes) {
             if (!ctx.interactive) {
-              throw new CliError(
+              throw new UsageError(
                 "Not a terminal. Pass --yes to delete without asking."
               );
             }

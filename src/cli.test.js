@@ -397,7 +397,7 @@ describe("deploy", () => {
       ["deploy", "--plan", "rtx-4090-1x", "--template", "pytorch"],
       { fetch: fn }
     );
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
   it("sends --fallback-plan as fallbackPlanIds and refuses an unknown or a third plan", async () => {
@@ -705,7 +705,7 @@ describe("servers, destroy, ssh, logs", () => {
       "POST /servers/ins_1/recreate": { body: { server } },
     });
     const pipe = await run(["recreate", "ins_1"], { fetch: fn });
-    expect(pipe.code).toBe(1);
+    expect(pipe.code).toBe(2);
     expect(pipe.err).toContain("--yes");
     expect(pipe.err).toContain("Recreate erases every file");
     expect(calls).toHaveLength(0);
@@ -734,7 +734,7 @@ describe("servers, destroy, ssh, logs", () => {
       "POST /servers/ins_1/recycle": { body: { server } },
     });
     const pipe = await run(["recycle", "ins_1"], { fetch: fn });
-    expect(pipe.code).toBe(1);
+    expect(pipe.code).toBe(2);
     expect(pipe.err).toContain("--yes");
     expect(calls).toHaveLength(0);
     /** @type {string[]} */
