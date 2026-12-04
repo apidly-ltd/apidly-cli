@@ -183,6 +183,10 @@ The [`examples/`](./examples) folder has shell scripts for a first server, runni
 
 See [CHANGELOG.md](./CHANGELOG.md) and https://apidly.com/changelog.
 
+## Community
+
+Questions, ideas and things you built belong in [Discussions](https://github.com/apidly-ltd/apidly-cli/discussions). Reproducible bugs go in [Issues](https://github.com/apidly-ltd/apidly-cli/issues), and [good first issues](https://github.com/apidly-ltd/apidly-cli/labels/good%20first%20issue) are a place to start contributing. Vulnerabilities: see [SECURITY.md](./SECURITY.md), not a public thread.
+
 ## Links
 
 - Website: https://apidly.com
