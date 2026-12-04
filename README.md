@@ -2,8 +2,12 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![CI](https://github.com/apidly-ltd/apidly-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-cli/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/apidly-ltd/apidly-cli/actions/workflows/codeql.yml/badge.svg)](https://github.com/apidly-ltd/apidly-cli/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apidly-ltd/apidly-cli/badge)](https://securityscorecards.dev/viewer/?uri=github.com/apidly-ltd/apidly-cli)
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)
 [![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
+
+> **Status:** pre-1.0. Install from https://apidly.com/downloads; the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
 
@@ -13,7 +17,7 @@ Requires Node 18 or newer. No runtime dependencies.
 
 ## Install
 
-The CLI is not on the npm registry yet. Download it from apidly.com, check it against the checksum list and install the file:
+Download the CLI from apidly.com, check it against the checksum list and install the file:
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
@@ -23,7 +27,7 @@ npm install -g ./apidly-cli-0.1.51.tgz
 apidly --help
 ```
 
-The current version is in `https://apidly.com/downloads/latest.json`. The [CLI docs](https://apidly.com/docs/cli) have the details, and the [changelog](https://apidly.com/changelog) lists what changed in each release. A registry package (`@apidly/cli`) is planned.
+The current version is in `https://apidly.com/downloads/latest.json`. The [CLI docs](https://apidly.com/docs/cli) have the details, and the [changelog](https://apidly.com/changelog) lists what changed in each release.
 
 ## Quick start
 
@@ -174,10 +178,6 @@ export APIDLY_API_KEY=apc_live_...
 id=$(apidly deploy --plan rtx-4090-1x --template pytorch --ssh-key ssh_abc --yes --json | jq -r '.server.id')
 apidly servers show "$id" --json | jq -r '.server.status'
 ```
-
-## Install from a registry
-
-Once the first release is on the registry: `npm install -g @apidly/cli`. Until then use the self-hosted download described above.
 
 ## Examples
 
