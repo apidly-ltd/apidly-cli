@@ -35,8 +35,13 @@ and CI runs it on each pull request and each push to `main`.
 
 ## Releases
 
-Each release is tagged with its version and listed in [CHANGELOG.md](./CHANGELOG.md); the release notes name the changes and
-any fixed vulnerabilities. Builds are published at https://apidly.com/downloads with a checksum list.
+Each release is tagged `vX.Y.Z` and listed in [CHANGELOG.md](./CHANGELOG.md); the release notes name the changes and
+any fixed vulnerabilities. Builds are also published at https://apidly.com/downloads with a checksum list.
+
+Publishing to npm is automated: publishing a GitHub release runs `.github/workflows/release.yml`, which checks that the tag,
+the version in the code and the changelog agree, builds the package and publishes it with trusted publishing (OIDC, no stored
+token, with provenance). Maintainer checklist: bump the version in the code and the changelog, merge to `main`, then publish a GitHub release
+for the tag.
 
 ## Licence and conduct
 
