@@ -1,19 +1,19 @@
 # apidly
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/apidly-ltd/apidly-cli/blob/main/LICENSE)
 [![CI](https://github.com/apidly-ltd/apidly-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-cli/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/apidly-ltd/apidly-cli/actions/workflows/codeql.yml/badge.svg)](https://github.com/apidly-ltd/apidly-cli/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apidly-ltd/apidly-cli/badge)](https://securityscorecards.dev/viewer/?uri=github.com/apidly-ltd/apidly-cli)
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)
 [![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
 
-> **Status:** pre-1.0. Install from https://apidly.com/downloads; the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
+> **Status:** pre-1.0. Install from https://apidly.com/downloads; the API may still change between minor versions, and every change is listed in the [changelog](https://github.com/apidly-ltd/apidly-cli/blob/main/CHANGELOG.md).
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
 Command-line tool for Apidly. Deploy and manage GPU servers, serverless endpoints, storage, keys, budget and billing from your terminal or a script. It covers every operation of the public API.
 
-![An apidly CLI session: init, plans, deploy and ssh](./docs/cli-session.svg)
+![An apidly CLI session: init, plans, deploy and ssh](https://raw.githubusercontent.com/apidly-ltd/apidly-cli/main/docs/cli-session.svg)
 
 Requires Node 18 or newer. No runtime dependencies.
 
@@ -177,15 +177,15 @@ apidly servers show "$id" --json | jq -r '.server.status'
 
 ## Examples
 
-The [`examples/`](./examples) folder has shell scripts for a first server, running a model, a serverless endpoint and CI use. Full documentation: https://apidly.com/docs.
+The [`examples/`](https://github.com/apidly-ltd/apidly-cli/tree/main/examples) folder has shell scripts for a first server, running a model, a serverless endpoint and CI use. Full documentation: https://apidly.com/docs.
 
 ## Changelog
 
-See [CHANGELOG.md](./CHANGELOG.md) and https://apidly.com/changelog.
+See [CHANGELOG.md](https://github.com/apidly-ltd/apidly-cli/blob/main/CHANGELOG.md) and https://apidly.com/changelog.
 
 ## Community
 
-Questions, ideas and things you built belong in [Discussions](https://github.com/apidly-ltd/apidly-cli/discussions). Reproducible bugs go in [Issues](https://github.com/apidly-ltd/apidly-cli/issues), and [good first issues](https://github.com/apidly-ltd/apidly-cli/labels/good%20first%20issue) are a place to start contributing. Vulnerabilities: see [SECURITY.md](./SECURITY.md), not a public thread.
+Questions, ideas and things you built belong in [Discussions](https://github.com/apidly-ltd/apidly-cli/discussions). Reproducible bugs go in [Issues](https://github.com/apidly-ltd/apidly-cli/issues), and [good first issues](https://github.com/apidly-ltd/apidly-cli/labels/good%20first%20issue) are a place to start contributing. Vulnerabilities: see [SECURITY.md](https://github.com/apidly-ltd/apidly-cli/blob/main/SECURITY.md), not a public thread.
 
 ## Links
 
@@ -196,8 +196,8 @@ Questions, ideas and things you built belong in [Discussions](https://github.com
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md) and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
-Licensed under the [Apache License 2.0](./LICENSE). Copyright 2026 APIDLY LTD.
+See [CONTRIBUTING.md](https://github.com/apidly-ltd/apidly-cli/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/apidly-ltd/apidly-cli/blob/main/SECURITY.md) and [CODE_OF_CONDUCT.md](https://github.com/apidly-ltd/apidly-cli/blob/main/CODE_OF_CONDUCT.md).
+Licensed under the [Apache License 2.0](https://github.com/apidly-ltd/apidly-cli/blob/main/LICENSE). Copyright 2026 APIDLY LTD.
 
 <!-- apidly-family -->
 ---
