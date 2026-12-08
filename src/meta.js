@@ -40,6 +40,7 @@ export const COMMAND_META = {
   login: { group: "Account", covers: ["GET /me"] },
   logout: { group: "Account", covers: [] },
   whoami: { group: "Account", covers: ["GET /me"] },
+  limits: { group: "Account", covers: ["GET /me", "GET /budget/status"] },
   config: { group: "Account", covers: [] },
   completion: { group: "Account", covers: [] },
   __complete: { group: "Account", covers: [] },

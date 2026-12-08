@@ -881,6 +881,98 @@ describe("servers, destroy, ssh, logs", () => {
   });
 });
 
+describe("limits", () => {
+  const me = (/** @type {any} */ key, /** @type {any} */ extra = {}) => ({
+    org: { name: "Acme", slug: "acme", status: "active" },
+    key: { name: "agent", prefix: "apc_live", scope: "launch", ...key },
+    balance: {
+      balanceUsd: "100.000000",
+      runwayHours: 104.1,
+      state: "ok",
+    },
+    ...extra,
+  });
+  it("shows key, member, budget, balance and runway in one view", async () => {
+    const { fn } = stubFetch({
+      "GET /me": {
+        body: me(
+          { monthlyLimitMicros: "20000000", monthToDateMicros: "3000000" },
+          { member: { monthlyLimitMicros: null, monthToDateMicros: "5000000" } }
+        ),
+      },
+      "GET /budget/status": {
+        body: {
+          status: {
+            month: "2026-12",
+            level: "ok",
+            hardStop: true,
+            spentMicros: "40000000",
+            budgetMicros: "200000000",
+          },
+        },
+      },
+    });
+    const r = await run(["limits"], { fetch: fn });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("$20.00 a month, used $3.00, $17.00 left");
+    expect(r.out).toContain("no limit set (used $5.00 this month)");
+    expect(r.out).toContain("$200.00 a month, used $40.00");
+    expect(r.out).toContain("$100.00");
+    expect(r.out).toContain("4.3 days");
+    expect(r.out).toContain(
+      "Limits are checked about every minute; once a limit is reached, new launches are refused."
+    );
+    expect(r.out).not.toMatch(/unlimited/i);
+  });
+  it("says not visible to this key, never unlimited, when the API does not report a part", async () => {
+    const { fn } = stubFetch({
+      "GET /me": { body: me({}) },
+      "GET /budget/status": {
+        status: 403,
+        body: { error: { code: "forbidden", message: "no" } },
+      },
+    });
+    const r = await run(["limits"], { fetch: fn });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("Key limit:      not visible to this key");
+    expect(r.out).toContain("Member limit:   not visible to this key");
+    expect(r.out).toContain("Monthly budget: not visible to this key");
+    expect(r.out).not.toMatch(/unlimited/i);
+  });
+  it("--json carries known:false with the reason, and the same fields", async () => {
+    const { fn } = stubFetch({
+      "GET /me": {
+        body: me({ monthlyLimitMicros: null, monthToDateMicros: "0" }),
+      },
+      "GET /budget/status": {
+        body: {
+          status: { month: "2026-12", spentMicros: "0", budgetMicros: null },
+        },
+      },
+    });
+    const r = await run(["limits", "--json"], { fetch: fn });
+    const j = JSON.parse(r.out);
+    expect(j.key.scope).toBe("launch");
+    expect(j.key.monthlyLimit).toMatchObject({ known: true, limitUsd: null });
+    expect(j.member.monthlyLimit).toEqual({
+      known: false,
+      reason: "not visible to this key",
+    });
+    expect(j.organization.monthlyBudget.limitUsd).toBeNull();
+    expect(j.organization.balanceUsd).toBe("100.000000");
+  });
+  it("says a per-server token has no spending limit", async () => {
+    const { fn } = stubFetch({
+      "GET /me": { body: { key: { kind: "server", prefix: "srv" } } },
+    });
+    const r = await run(["limits"], { fetch: fn });
+    expect(r.out).toContain("per-server token");
+  });
+  it("takes no arguments", async () => {
+    expect((await run(["limits", "extra"])).code).toBe(2);
+  });
+});
+
 describe("live-API findings", () => {
   it("--json errors carry the API's own message, the request id and retryAfter", async () => {
     const { fn } = stubFetch({

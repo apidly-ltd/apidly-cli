@@ -84,6 +84,7 @@ Every command accepts `--json` (same as `--output json`), `-o, --output table|js
 | `apidly up` | One command from a goal to a running server (chat, images, notebook, train, api) |
 | `apidly status` | One screen: balance and runway, running servers and their cost, anything that needs you |
 | `apidly run` | Run an open model by name: we pick the template, the GPU and the disk, show the price, then start it |
+| `apidly limits` | Show this key's limit, the member limit, the monthly budget, balance and runway in one view |
 | `apidly avoided-machines` | Stop placing your servers on a piece of hardware: mark one by its server, list, remove |
 | `apidly deployments` | List server requests, show one, cancel one, or launch one again |
 | `apidly balance` | Show the prepaid balance, burn rate and runway |

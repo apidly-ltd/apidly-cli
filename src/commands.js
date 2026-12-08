@@ -7,6 +7,7 @@ import { listBenchmarks, runBenchmark } from "./commands-benchmark.js";
 import { doctorCommand } from "./commands-doctor.js";
 import { guidedCommands, reviewLines, runForAll } from "./commands-guided.js";
 import { iacCommands } from "./commands-iac.js";
+import { limitsCommands } from "./commands-limits.js";
 import { moreCommands } from "./commands-more.js";
 import { parityCommands } from "./commands-parity.js";
 import { resourceCommands } from "./commands-resources.js";
@@ -3228,6 +3229,7 @@ export const commands = [
 commands.push(
   ...guidedCommands(),
   runCommand(),
+  ...limitsCommands(),
   ...moreCommands(),
   ...resourceCommands(),
   ...parityCommands(),

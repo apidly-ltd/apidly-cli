@@ -16,6 +16,7 @@ export const EXAMPLES = Object.freeze({
     "apidly update --yes",
   ],
   whoami: ["apidly whoami", "apidly whoami --json"],
+  limits: ["apidly limits", "apidly limits --json"],
   plans: [
     "apidly plans --gpu 4090 --sort price",
     "apidly plans --min-vram 48 --max-price 1.50 --region eu --available",
