@@ -9,6 +9,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 - Limit refusals print which limit was reached (key, member, budget, spending or balance) and where to raise it.
 - Wording: host instead of machine.
 - `apidly limits`: type fix; `apidly login` and `apidly init` now hint when the key has no monthly limit.
+- A first server that waits for review now says so, how long it usually takes and links the docs (`review` on the 202 answer).
 
 ## [0.1.59] - 2026-12-04
 

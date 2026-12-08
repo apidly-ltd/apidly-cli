@@ -408,13 +408,19 @@ export async function waitRunning(ctx, serverId, timeoutSec, leftRunning) {
   }
 }
 
+/** The docs page about reviewed requests (the API's `review.docs`). */
+export const REVIEW_DOCS =
+  "https://apidly.com/docs/why-was-my-request-reviewed";
+
 /**
  * What a request that waits for Apidly's review means (not an approval inside the customer's organization).
  * @param {string | undefined} id
  */
 export const reviewLines = (id) => [
-  `Apidly reviews some new servers before they start, and request ${id} is waiting for that review. No server exists and nothing is charged yet; we e-mail you when it is decided.`,
+  `Request ${id} is being reviewed before the server starts. This usually takes up to one business day; we e-mail you when it is decided. No server exists and nothing is charged until it runs.`,
+  "Meanwhile you can set spending limits (`apidly limits`), read the docs or prepare a launch file.",
   `Check with \`apidly status\`, or cancel it with \`apidly deployments cancel ${id}\`.`,
+  `Docs: ${REVIEW_DOCS}`,
 ];
 
 /** The error for `apidly up` without a goal where nothing can be asked (stdin is not a terminal). */
