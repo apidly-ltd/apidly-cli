@@ -194,6 +194,41 @@ describe("config file", () => {
     expect(out.code).toBe(0);
     expect(await loadConfig({ APIDLY_CONFIG_DIR: dir })).toEqual({});
   });
+  it("login says when the saved key has no spending limit, and links the limits page", async () => {
+    const { fn } = stubFetch({
+      "GET /me": {
+        body: {
+          org: { name: "Acme", slug: "acme" },
+          key: { prefix: "apc_live_abc", monthlyLimitMicros: null },
+        },
+      },
+    });
+    const r = await run(
+      ["login", "--key", "apc_live_abc", "--api-url", "https://x.test/"],
+      { fetch: fn, env: { APIDLY_API_KEY: "" } }
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("This key has no monthly spending limit.");
+    expect(r.out).toContain("https://x.test/console/api-keys");
+    expect(r.out).toContain("https://apidly.com/docs/spending-limits");
+  });
+  it("login stays quiet about limits when the key has one or the API does not report it", async () => {
+    for (const key of [
+      { prefix: "apc_live_abc", monthlyLimitMicros: "50000000" },
+      { prefix: "apc_live_abc" },
+      { kind: "server", prefix: "apc_srv_abc", monthlyLimitMicros: null },
+    ]) {
+      const { fn } = stubFetch({
+        "GET /me": { body: { org: { name: "Acme", slug: "acme" }, key } },
+      });
+      const r = await run(["login", "--key", "apc_live_abc"], {
+        fetch: fn,
+        env: { APIDLY_API_KEY: "" },
+      });
+      expect(r.code).toBe(0);
+      expect(r.out).not.toContain("spending limit");
+    }
+  });
   it("does not save a rejected key", async () => {
     const { fn } = stubFetch({
       "GET /me": {

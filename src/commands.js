@@ -7,7 +7,7 @@ import { listBenchmarks, runBenchmark } from "./commands-benchmark.js";
 import { doctorCommand } from "./commands-doctor.js";
 import { guidedCommands, reviewLines, runForAll } from "./commands-guided.js";
 import { iacCommands } from "./commands-iac.js";
-import { limitsCommands } from "./commands-limits.js";
+import { limitsCommands, noKeyLimitNote } from "./commands-limits.js";
 import { moreCommands } from "./commands-more.js";
 import { parityCommands } from "./commands-parity.js";
 import { resourceCommands } from "./commands-resources.js";
@@ -640,6 +640,7 @@ export const commands = [
         withProfile(prev, profile, { apiKey: key, apiUrl: ctx.apiUrl }),
         ctx.env
       );
+      const limitNote = noKeyLimitNote(me, keysPage);
       const chosen =
         profile === DEFAULT_PROFILE ||
         profile === (prev.profile ?? DEFAULT_PROFILE) ||
@@ -656,6 +657,7 @@ export const commands = [
               : [
                   `Use it with --profile ${profile}, or make it the default with \`apidly config use ${profile}\`.`,
                 ]),
+            ...(limitNote ? [limitNote] : []),
           ].join("\n")
       );
     },

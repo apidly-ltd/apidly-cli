@@ -7,6 +7,28 @@ import { api, emit, noExtra } from "./helpers.js";
 /** Shown for anything this key could not read. It is never "unlimited": not knowing is not the same as no limit. */
 export const NOT_VISIBLE = "not visible to this key";
 
+/** The reference page that lists every limit and who can change it. */
+export const SPENDING_LIMITS_DOCS_URL =
+  "https://apidly.com/docs/spending-limits";
+
+/**
+ * After sign-in: one line when the key just saved has no monthly spending limit (the API reported the field, and it is
+ * null), so a first-time user hears about the limit before the key goes to an agent. Null otherwise (limit set, field
+ * not reported, per-server token).
+ * @param {any} me the `GET /me` answer @param {string} keysPage the console's API keys page
+ * @returns {string | null}
+ */
+export function noKeyLimitNote(me, keysPage) {
+  const k = me?.key;
+  if (!k || k.kind === "server" || !("monthlyLimitMicros" in k)) {
+    return null;
+  }
+  if (k.monthlyLimitMicros !== null) {
+    return null;
+  }
+  return `This key has no monthly spending limit. Before an AI agent or a script uses it, set one at ${keysPage}. Every limit: ${SPENDING_LIMITS_DOCS_URL}`;
+}
+
 /** Micros (integer string or number) to a decimal USD string with six places, or null. @param {unknown} v */
 function usdFromMicros(v) {
   if (v === null || v === undefined || v === "") {
@@ -85,7 +107,7 @@ export function limitsCommands() {
           usdFromMicros(m?.monthlyLimitMicros),
           usdFromMicros(m?.monthToDateMicros)
         );
-        /** @type {Record<string, any>} */
+        /** @type {any} */
         let budget = { known: false, reason: NOT_VISIBLE };
         try {
           const s = /** @type {any} */ (await client.budgetStatus())?.status;

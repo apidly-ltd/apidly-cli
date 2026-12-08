@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "./client.js";
+import { noKeyLimitNote } from "./commands-limits.js";
 import {
   configPath,
   DEFAULT_PROFILE,
@@ -562,6 +563,10 @@ export function guidedCommands() {
         say(
           `Signed in to ${me.org.name} (${me.org.slug}). Key saved to ${configPath(ctx.env)} (readable only by you).`
         );
+        const limitNote = noKeyLimitNote(me, keysUrl(ctx));
+        if (limitNote) {
+          say(limitNote);
+        }
 
         /** @type {{ status: string, id?: string, name?: string, path?: string }} */
         let ssh = { status: "skipped" };

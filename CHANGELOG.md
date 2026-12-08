@@ -8,6 +8,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 - New command `apidly limits`: shows the key's spending limit and use, the member's limit, the organization budget and the balance in one call (`--json` supported). Help examples included.
 - Limit refusals print which limit was reached (key, member, budget, spending or balance) and where to raise it.
 - Wording: host instead of machine.
+- `apidly limits`: type fix; `apidly login` and `apidly init` now hint when the key has no monthly limit.
 
 ## [0.1.59] - 2026-12-04
 
