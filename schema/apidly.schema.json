@@ -31,7 +31,7 @@
       }
     },
     "volumes": {
-      "description": "Volumes (storage that lives on one machine and outlasts servers), by name. Apply creates the missing ones and never deletes one.",
+      "description": "Volumes (storage that lives on one host and outlasts servers), by name. Apply creates the missing ones and never deletes one.",
       "type": "array",
       "maxItems": 20,
       "items": {
@@ -131,7 +131,7 @@
           "maximum": 2000
         },
         "plan": {
-          "description": "The GPU plan you will use with this volume (slug or id): the volume is made on a machine that offers it.",
+          "description": "The GPU plan you will use with this volume (slug or id): the volume is made on a host that offers it.",
           "$ref": "#/$defs/ref"
         }
       }
@@ -225,7 +225,7 @@
           "enum": ["on_demand", "interruptible"]
         },
         "constraints": {
-          "description": "Hardware the machine must have. Same limits as the API's launch `constraints`.",
+          "description": "Hardware the host must have. Same limits as the API's launch `constraints`.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

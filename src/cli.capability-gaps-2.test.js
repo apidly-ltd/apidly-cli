@@ -316,7 +316,7 @@ const uploadRoutes = (/** @type {any} */ over = {}) => ({
 });
 
 describe("volumes upload", () => {
-  it("launches the cheapest plan on the volume's machine, copies with scp and destroys the server", async () => {
+  it("launches the cheapest plan on the volume's host, copies with scp and destroys the server", async () => {
     const s = stub(uploadRoutes());
     /** @type {string[][]} */
     const procs = [];

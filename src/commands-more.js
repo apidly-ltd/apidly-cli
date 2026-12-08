@@ -166,8 +166,8 @@ export function moreCommands() {
           );
           return emit(ctx, res, () =>
             res.created
-              ? `Avoided: no later launch of your organization is placed on the machine of ${arg} (entry ${res.avoided.id}). The server itself keeps running.`
-              : `The machine of ${arg} is already avoided (entry ${res.avoided.id}).`
+              ? `Avoided: no later launch of your organization is placed on the hardware of ${arg} (entry ${res.avoided.id}). The server itself keeps running.`
+              : `The hardware of ${arg} is already avoided (entry ${res.avoided.id}).`
           );
         }
         if (sub === "rm") {
@@ -176,7 +176,7 @@ export function moreCommands() {
           await confirm(
             ctx,
             values,
-            `Stop avoiding the machine of entry ${arg}? Later launches may use it again.`
+            `Stop avoiding the hardware of entry ${arg}? Later launches may use it again.`
           );
           const res = await client.unavoidMachine(/** @type {string} */ (arg));
           return emit(ctx, res, () => `${arg}: removed.`);

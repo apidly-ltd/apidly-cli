@@ -14,6 +14,7 @@ import {
   EXIT,
   ExitStatus,
   exitCodeFor,
+  LIMIT_DOCS_URL,
   NEXT_STEPS,
   UsageError,
 } from "./errors.js";
@@ -740,7 +741,12 @@ export async function main(argv, deps = {}) {
             ...(api?.retryAfter ? { retryAfter: api.retryAfter } : {}),
             ...(api?.fields ? { fields: api.fields } : {}),
             ...(api?.details ? { details: api.details } : {}),
-            ...(api?.docsUrl ? { docsUrl: api.docsUrl } : {}),
+            ...(e instanceof ApiError && e.isLimit
+              ? { limit: e.limitKind }
+              : {}),
+            ...(api?.docsUrl || (e instanceof ApiError && e.isLimit)
+              ? { docsUrl: api.docsUrl ?? LIMIT_DOCS_URL }
+              : {}),
             ...(api?.code && NEXT_STEPS[api.code]
               ? { nextStep: NEXT_STEPS[api.code] }
               : {}),

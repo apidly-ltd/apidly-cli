@@ -494,7 +494,7 @@ export function resourceCommands() {
                 money(t.totalUsd),
                 money(t.savingUsd),
                 [
-                  t.beyondAvailability ? "past machine availability" : "",
+                  t.beyondAvailability ? "past host availability" : "",
                   t.canAfford ? "" : "balance too low",
                 ]
                   .filter(Boolean)
@@ -987,7 +987,7 @@ export function resourceCommands() {
           }
           const { offer } = await client.volumeOptions(size, values.plan);
           ctx.err(
-            `${arg}: ${size} GB for plan ${values.plan} in ${offer.region} at ${rate(offer.hourlyUsd ?? microsToUsd(offer.hourlyMicros))} per hour while it exists. Servers with this volume always run on that one machine; while its GPU is in use by someone else a server cannot start until it is free (see "apidly volumes availability ID").`
+            `${arg}: ${size} GB for plan ${values.plan} in ${offer.region} at ${rate(offer.hourlyUsd ?? microsToUsd(offer.hourlyMicros))} per hour while it exists. Servers with this volume always run on that one host; while its GPU is in use by someone else a server cannot start until it is free (see "apidly volumes availability ID").`
           );
           await confirm(ctx, values, "Create the volume?");
           const { volume } = await client.createVolume({
@@ -1158,7 +1158,7 @@ export function resourceCommands() {
           };
           const { quote } = await client.importQuote(vid, body);
           ctx.err(
-            `Import into ${vid}: an import machine (${quote.helper.gpuModel}) on the volume's machine at ${rate(quote.helperHourlyUsd ?? microsToUsd(quote.helperHourlyMicros))} per hour plus ${money(quote.dataPerGbUsd ?? microsToUsd(quote.dataPerGbMicros))} per GB downloaded. Estimate: about ${quote.estimatedMinutes} min, ${money(quote.estimatedChargeUsd ?? microsToUsd(quote.estimatedChargeMicros))}. At most ${money(quote.maxChargeUsd ?? microsToUsd(quote.maxChargeMicros))}: the import machine is destroyed after ${quote.maxMinutes} min whatever happens. The volume keeps its own price.`
+            `Import into ${vid}: an import host (${quote.helper.gpuModel}) on the volume's host at ${rate(quote.helperHourlyUsd ?? microsToUsd(quote.helperHourlyMicros))} per hour plus ${money(quote.dataPerGbUsd ?? microsToUsd(quote.dataPerGbMicros))} per GB downloaded. Estimate: about ${quote.estimatedMinutes} min, ${money(quote.estimatedChargeUsd ?? microsToUsd(quote.estimatedChargeMicros))}. At most ${money(quote.maxChargeUsd ?? microsToUsd(quote.maxChargeMicros))}: the import host is destroyed after ${quote.maxMinutes} min whatever happens. The volume keeps its own price.`
           );
           await confirm(ctx, values, "Start the import?");
           const res = await client.startImport(
@@ -4236,7 +4236,7 @@ async function uploadToVolume(ctx, values, vid, local) {
   const picked = candidates[0];
   if (!picked) {
     throw new CliError(
-      `Plan "${values.plan}" cannot start on this volume's machine now. Plans that can: ${availability.plans.map((/** @type {any} */ p) => p.slug).join(", ")}.`
+      `Plan "${values.plan}" cannot start on this volume's host now. Plans that can: ${availability.plans.map((/** @type {any} */ p) => p.slug).join(", ")}.`
     );
   }
   const plan = await resolvePlan(ctx, picked.id);
@@ -4279,7 +4279,7 @@ async function uploadToVolume(ctx, values, vid, local) {
     );
   }
   ctx.err(
-    `Upload to ${vid}: a short-lived server (${plan.gpuCount}x ${plan.gpuModel}, ${plan.slug}) on the volume's machine at ${rate(quote.totalHourlyUsd)} per hour, billed per second like any server, from its start until it is destroyed right after the copy. The volume keeps its own price.`
+    `Upload to ${vid}: a short-lived server (${plan.gpuCount}x ${plan.gpuModel}, ${plan.slug}) on the volume's host at ${rate(quote.totalHourlyUsd)} per hour, billed per second like any server, from its start until it is destroyed right after the copy. The volume keeps its own price.`
   );
   await confirm(ctx, values, "Launch it and upload?");
   const uploadKey = idempotencyKey(undefined);

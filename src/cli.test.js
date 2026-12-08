@@ -5,7 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.js";
 import { newLogLines, parseEnvPairs } from "./commands.js";
 import { loadConfig, normalizeApiUrl } from "./config.js";
-import { ApiError, describeError } from "./errors.js";
+import {
+  ApiError,
+  describeError,
+  isLimitError,
+  LIMIT_DOCS_URL,
+} from "./errors.js";
 import { money, renderTable } from "./format.js";
 
 /** @param {Record<string, { status?: number, body?: unknown, headers?: Record<string,string> }>} routes */
@@ -249,6 +254,34 @@ describe("error mapping", () => {
   it("names volumes under key_limit_reached", () => {
     expect(describeError(e(403, "key_limit_reached"))).toContain("volumes");
   });
+  it.each([
+    ["key_limit_reached", "key", /monthly spending limit is used up/],
+    ["member_limit_reached", "member", /team member/],
+    ["budget_reached", "budget", /monthly budget is used up/],
+    ["hard_limit_reached", "spending", /spending limit you set/],
+  ])(
+    "%s says which limit, that it is set outside the agent, and links the docs",
+    (code, kind, which) => {
+      const err = e(403, code);
+      expect(err.isLimit).toBe(true);
+      expect(err.limitKind).toBe(kind);
+      expect(isLimitError(err)).toBe(true);
+      const text = describeError(err);
+      expect(text).toMatch(which);
+      expect(text).toContain("set outside the agent and the key");
+      expect(text).toContain("Do not retry");
+      expect(text).toContain(`${LIMIT_DOCS_URL}`);
+      expect(text).toContain(
+        "/docs/agent-errors-and-retries#stop-and-ask-a-person"
+      );
+      expect(text).toContain("Next:");
+    }
+  );
+  it("does not treat other errors as limits", () => {
+    expect(e(403, "forbidden").isLimit).toBe(false);
+    expect(e(403, "forbidden").limitKind).toBeNull();
+    expect(isLimitError(new Error("x"))).toBe(false);
+  });
   it("reads the deprecated contract_expired code as rental_ended", () => {
     const old = e(409, "contract_expired");
     expect(old.code).toBe("rental_ended");
@@ -358,6 +391,36 @@ describe("error mapping", () => {
     const j = await run(["usage", "--json"], { fetch: fn });
     expect(JSON.parse(j.err).error.code).toBe("insufficient_balance");
   });
+
+  it.each([
+    "key_limit_reached",
+    "member_limit_reached",
+    "budget_reached",
+    "hard_limit_reached",
+  ])(
+    "a GET refused with %s is sent once, and --json carries limit and docsUrl",
+    async (code) => {
+      const { fn, calls } = stubFetch({
+        "GET /usage": {
+          status: 403,
+          body: { error: { code, message: "Refused." } },
+        },
+      });
+      const sleeps = /** @type {number[]} */ ([]);
+      const sleep = async (/** @type {number} */ ms) => {
+        sleeps.push(ms);
+      };
+      const j = await run(["usage", "--json"], { fetch: fn, sleep });
+      const parsed = JSON.parse(j.err).error;
+      expect(parsed.code).toBe(code);
+      expect(typeof parsed.limit).toBe("string");
+      expect(parsed.docsUrl).toBe(LIMIT_DOCS_URL);
+      expect(sleeps).toHaveLength(0);
+      expect(
+        calls.filter((c) => c.url.pathname.endsWith("/usage"))
+      ).toHaveLength(1);
+    }
+  );
 
   it.each([
     [402, "insufficient_balance", /topup|Billing/, 5],

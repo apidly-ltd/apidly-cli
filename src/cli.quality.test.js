@@ -250,7 +250,7 @@ describe("Ctrl-C while waiting", () => {
 });
 
 describe("waiting for a slow launch", () => {
-  it("says that another machine is tried and what downloads, one line per step without the percentages", async () => {
+  it("says that another host is tried and what downloads, one line per step without the percentages", async () => {
     const provisioning = { id: "ins_1", status: "provisioning" };
     const pull = (/** @type {number} */ percent) => ({
       ...provisioning,
@@ -277,7 +277,7 @@ describe("waiting for a slow launch", () => {
     expect(r.err.split("\n").filter((l) => l.startsWith("ins_1:"))).toEqual([
       "ins_1: provisioning",
       "ins_1: provisioning, downloading the server's software image",
-      "ins_1: provisioning, trying another machine (attempt 2 of 4; not charged until it runs)",
+      "ins_1: provisioning, trying another host (attempt 2 of 4; not charged until it runs)",
     ]);
   });
 });
@@ -330,7 +330,7 @@ describe("error handling: exit codes, details and retries", () => {
     const body = JSON.stringify({
       error: {
         code: "constraint_unavailable",
-        message: "No machine has 64 GB of RAM.",
+        message: "No host has 64 GB of RAM.",
         requestId: "req_7",
         unmet: ["minRamGb", "staticIp"],
       },

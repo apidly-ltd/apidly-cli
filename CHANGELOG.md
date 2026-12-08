@@ -5,6 +5,9 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+- Limit refusals print which limit was reached (key, member, budget, spending or balance) and where to raise it.
+- Wording: host instead of machine.
+
 ## [0.1.59] - 2026-12-04
 
 ### Changed

@@ -338,7 +338,7 @@ export function computePlan(spec, state, opts = {}) {
     if (!offer || hourly === null) {
       problems.push({
         path: v.path,
-        message: `no machine that offers plan ${v.plan} can hold a ${v.sizeGb} GB volume right now (\`apidly volumes options ${v.sizeGb} --plan ${v.plan}\`)`,
+        message: `no host that offers plan ${v.plan} can hold a ${v.sizeGb} GB volume right now (\`apidly volumes options ${v.sizeGb} --plan ${v.plan}\`)`,
       });
       continue;
     }

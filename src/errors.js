@@ -7,6 +7,48 @@ export const LEGACY_ERROR_CODES = Object.freeze({
   contract_expired: "rental_ended",
 });
 
+/** Where the limit and balance refusals are explained. */
+export const LIMIT_DOCS_URL =
+  "https://apidly.com/docs/agent-errors-and-retries#stop-and-ask-a-person";
+
+/**
+ * API codes of a launch refused by a limit or the balance, and which limit each one is. A person changes all of them
+ * outside the agent and the key, and a retry never helps.
+ * @type {Readonly<Record<string, "key" | "member" | "budget" | "spending" | "balance">>}
+ */
+export const LIMIT_ERROR_CODES = Object.freeze({
+  key_limit_reached: "key",
+  member_limit_reached: "member",
+  budget_reached: "budget",
+  hard_limit_reached: "spending",
+  insufficient_balance: "balance",
+  owner_debt_elsewhere: "balance",
+});
+
+const LIMIT_WHICH = {
+  key: "This key's monthly spending limit is used up.",
+  member: "The team member's monthly spending limit is used up.",
+  budget: "The organization's monthly budget is used up.",
+  spending: "A spending limit you set would be exceeded.",
+  balance: "The balance does not cover this.",
+};
+
+/**
+ * The limit a code stands for, or `null` for any other code.
+ * @param {unknown} code
+ * @returns {"key" | "member" | "budget" | "spending" | "balance" | null}
+ */
+export function limitKindOf(code) {
+  return typeof code === "string" && Object.hasOwn(LIMIT_ERROR_CODES, code)
+    ? (LIMIT_ERROR_CODES[code] ?? null)
+    : null;
+}
+
+/** @param {unknown} err True for an API answer that refused a launch because of a limit or the balance. */
+export function isLimitError(err) {
+  return err instanceof ApiError && limitKindOf(err.code) !== null;
+}
+
 /** Error carrying the API error envelope: `{ error: { code, message } }`. */
 export class ApiError extends Error {
   /**
@@ -33,6 +75,16 @@ export class ApiError extends Error {
     /** Lines a command adds after the API's sentence, for example the exact command to try instead. */
     /** @type {string[]} */
     this.hints = [];
+  }
+
+  /** True for a launch refused by a limit or the balance; a person changes these outside the agent. */
+  get isLimit() {
+    return limitKindOf(this.code) !== null;
+  }
+
+  /** Which limit: `"key"`, `"member"`, `"budget"`, `"spending"` or `"balance"`; `null` for any other error. */
+  get limitKind() {
+    return limitKindOf(this.code);
   }
 }
 
@@ -127,6 +179,8 @@ export const NEXT_STEPS = {
   insufficient_balance:
     "Add credit in the console under Billing, or run `apidly topup 20 --accept-terms`, then try again. `apidly balance` shows what is left.",
   budget_reached: "See or raise the monthly budget with `apidly budget`.",
+  hard_limit_reached:
+    "A spending limit you set would be exceeded by this launch. Raise the limit in the console under Settings, or stop or delete something you no longer need, then try again.",
   too_many_alerts:
     "See your alerts with `apidly alerts` and delete one with `apidly alerts rm ID`.",
   key_limit_reached:
@@ -214,6 +268,12 @@ export function describeError(err, ctx = {}) {
     const extra = err.hints.length ? `\n${err.hints.join("\n")}` : "";
     if (err.status === 401) {
       return `${said} Run \`apidly init\` (or \`apidly login\`), or set APIDLY_API_KEY.${extra}${id}`;
+    }
+    const kind = limitKindOf(err.code);
+    if (kind && kind !== "balance") {
+      // Which limit, that a person sets it outside the agent and the key, the command that changes it, and the docs.
+      const step = NEXT_STEPS[err.code];
+      return `${said} (${err.code})\n${LIMIT_WHICH[kind]} It is set outside the agent and the key: a person changes it. Do not retry.${extra}${step ? `\nNext: ${step}` : ""}\nMore help: ${err.docsUrl ?? LIMIT_DOCS_URL}${id}`;
     }
     if (err.status === 402 && err.code === "owner_debt_elsewhere") {
       // Adding credit to THIS organization does not clear it: the unpaid balance is on another one the owner has.

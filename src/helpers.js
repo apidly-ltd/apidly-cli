@@ -288,7 +288,7 @@ export function waitState(server) {
   const parts = ["provisioning"];
   if (a?.n > 1) {
     parts.push(
-      `trying another machine (attempt ${a.n} of ${a.of}; not charged until it runs)`
+      `trying another host (attempt ${a.n} of ${a.of}; not charged until it runs)`
     );
   }
   if (typeof p?.message === "string" && p.message !== "") {
