@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "./cli.js";
 
-/* `apidly deploy --vm`: a full virtual machine (kind "vm", SSH only, on demand). */
+/* `apidly deploy --vm`: a full VM (kind "vm", SSH only, on demand). */
 
 /** @param {Record<string, any>} routes */
 function stub(routes) {
@@ -95,7 +95,7 @@ const routes = {
 };
 
 describe("deploy --vm", () => {
-  it("defaults the template to the virtual machine one and sends kind vm", async () => {
+  it("defaults the template to the VM one and sends kind vm", async () => {
     const s = stub(routes);
     const r = await run(
       [
@@ -120,7 +120,7 @@ describe("deploy --vm", () => {
     expect(post?.body.pricing).toBeUndefined();
   });
 
-  it("a virtual machine template alone also sends kind vm", async () => {
+  it("a VM template alone also sends kind vm", async () => {
     const s = stub(routes);
     await run(
       [

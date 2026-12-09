@@ -1398,7 +1398,7 @@ export const commands = [
               ? [
                   /** @type {[string, unknown]} */ ([
                     "Kind",
-                    "full virtual machine (SSH only)",
+                    "full VM (SSH only)",
                   ]),
                 ]
               : []),
@@ -1492,7 +1492,7 @@ export const commands = [
                 t.slug,
                 t.name,
                 t.category,
-                t.kind === "vm" ? "ssh (virtual machine)" : t.launchMode,
+                t.kind === "vm" ? "ssh (VM)" : t.launchMode,
                 `${t.defaultDiskGb} GB`,
                 t.minVramGb ? `${t.minVramGb} GB` : "-",
                 t.custom ? "yes" : "",
@@ -2363,7 +2363,7 @@ export const commands = [
       vm: {
         type: "boolean",
         description:
-          "Launch a full virtual machine (a whole operating system, reached by SSH only; on some GPU plans, on-demand). Without --template it uses ubuntu-22-04-vm",
+          "Launch a full VM (a whole operating system, reached by SSH only; on some GPU plans, on-demand). Without --template it uses ubuntu-22-04-vm",
       },
       "self-stop": {
         type: "boolean",
@@ -2443,7 +2443,7 @@ export const commands = [
       const vm = template.kind === "vm";
       if (values.vm && !vm) {
         throw new UsageError(
-          `--vm: template "${template.slug}" is a container, not a virtual machine template. Run \`apidly templates\` and pick a "(virtual machine)" one.`
+          `--vm: template "${template.slug}" is a container, not a VM template. Run \`apidly templates\` and pick a "(VM)" one.`
         );
       }
       if (
@@ -2451,7 +2451,7 @@ export const commands = [
         (values.interruptible || values["web-terminal"] || values.volume)
       ) {
         throw new UsageError(
-          "A full virtual machine is on-demand and SSH only: drop --interruptible, --web-terminal and --volume."
+          "A full VM is on-demand and SSH only: drop --interruptible, --web-terminal and --volume."
         );
       }
       // With --fallback-plan the platform tries the next plan itself. Without it the API refuses an out-of-stock plan
@@ -2552,9 +2552,7 @@ export const commands = [
         `Plan:      ${plan.gpuCount}x ${plan.gpuModel} (${plan.slug})`,
         `Template:  ${template.name} (${template.slug})`,
         ...(vm
-          ? [
-              "Kind:      full virtual machine (SSH only; can take several minutes to start)",
-            ]
+          ? ["Kind:      full VM (SSH only; can take several minutes to start)"]
           : []),
         `Disk:      ${diskGb} GB`,
         count > 1
