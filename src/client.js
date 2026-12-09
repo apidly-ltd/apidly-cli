@@ -799,6 +799,11 @@ export function createClient({
       /** @type {string} */ eid,
       /** @type {unknown[]} */ groups
     ) => request("PUT", `/endpoints/${id(eid)}/groups`, { body: { groups } }),
+    setEndpointApiKey: (
+      /** @type {string} */ eid,
+      /** @type {string|null} */ apiKeyId
+    ) =>
+      request("PUT", `/endpoints/${id(eid)}/api-key`, { body: { apiKeyId } }),
     endpointMetrics: (
       /** @type {string} */ eid,
       /** @type {string} */ window

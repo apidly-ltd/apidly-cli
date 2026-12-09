@@ -238,9 +238,22 @@ function pauseReasonText(code) {
   return PAUSE_REASONS[code] ? `${code}: ${PAUSE_REASONS[code]}` : code;
 }
 
+/** Where an endpoint's key limit is explained. */
+const KEY_LIMIT_DOCS = "https://apidly.com/docs/spending-limits";
+/** Said next to an endpoint whose API key reached its monthly limit (`keyLimit.reached`). */
+const KEY_LIMIT_NOTE = "no new workers: its API key reached its monthly limit";
+
 /** @param {any} ep */
 function endpointLine(ep) {
-  return `${ep.id}: ${ep.name}, ${ep.status}${ep.pausedReason ? ` (${pauseReasonText(ep.pausedReason)})` : ""}, workers ${ep.minWorkers ?? 0}-${ep.maxWorkers ?? "?"}`;
+  const limited = ep.keyLimit?.reached === true ? `, ${KEY_LIMIT_NOTE}` : "";
+  return `${ep.id}: ${ep.name}, ${ep.status}${ep.pausedReason ? ` (${pauseReasonText(ep.pausedReason)})` : ""}, workers ${ep.minWorkers ?? 0}-${ep.maxWorkers ?? "?"}${limited}`;
+}
+
+/** The line under the endpoints table that explains the rows marked as limited; empty when none is. @param {any[]} list */
+function keyLimitFooter(list) {
+  return list.some((e) => e.keyLimit?.reached === true)
+    ? `\nMarked endpoints start no new workers: the API key they count toward reached its monthly limit. Workers already running keep serving. Raise the key's limit (apidly limits, or API keys in the console) or wait for the new month. ${KEY_LIMIT_DOCS}`
+    : "";
 }
 
 /** @returns {Command[]} */
@@ -2942,6 +2955,7 @@ function endpointsCommand() {
       "apidly endpoints rollout ID resume|cancel|start|rollback",
       "apidly endpoints groups ID",
       "apidly endpoints set-groups ID (-f FILE.json | --clear)",
+      "apidly endpoints set-key ID KEY_ID|none   (count the endpoint's usage toward another API key, or none)",
       "apidly endpoints rm ID [--yes]",
       "apidly endpoints pause ID",
       "apidly endpoints resume ID",
@@ -2975,6 +2989,7 @@ function endpointsCommand() {
       "rollout",
       "groups",
       "set-groups",
+      "set-key",
       "metrics",
       "invoke",
       "jobs",
@@ -3627,6 +3642,20 @@ function endpointsCommand() {
             : `${eid}: ${data.groups.length} group(s) saved.`
         );
       }
+      if (sub === "set-key") {
+        need(positionals, 3, "endpoint ID and API key ID (or none)");
+        noExtra(positionals, 3);
+        const k = /** @type {string} */ (positionals[2]);
+        const data = await client.setEndpointApiKey(
+          eid,
+          k === "none" ? null : k
+        );
+        return emit(ctx, data, () =>
+          data.apiKeyId
+            ? `${eid}: usage now counts toward API key ${data.apiKeyId}.`
+            : `${eid}: usage counts toward no API key, only the organization's limits.`
+        );
+      }
       if (sub === "metrics") {
         need(positionals, 2, "endpoint ID");
         noExtra(positionals, 2);
@@ -4178,16 +4207,18 @@ function endpointsCommand() {
       emit(ctx, { endpoints }, () =>
         endpoints.length === 0
           ? "No endpoints."
-          : renderTable(
+          : `${renderTable(
               ["ID", "NAME", "STATUS", "WORKERS", "URL"],
               endpoints.map((/** @type {any} */ e) => [
                 e.id,
                 e.name,
-                e.status,
+                e.keyLimit?.reached === true
+                  ? `${e.status} (key limit reached)`
+                  : e.status,
                 `${e.minWorkers ?? 0}-${e.maxWorkers ?? "?"}`,
                 e.url,
               ])
-            )
+            )}${keyLimitFooter(endpoints)}`
       );
     },
   };

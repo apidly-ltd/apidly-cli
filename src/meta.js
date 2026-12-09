@@ -265,6 +265,7 @@ export const COMMAND_META = {
       "POST /endpoints/{id}/rollout",
       "GET /endpoints/{id}/groups",
       "PUT /endpoints/{id}/groups",
+      "PUT /endpoints/{id}/api-key",
       "GET /endpoints/{id}/jobs/{jobId}/logs",
       "GET /endpoints/{id}/presets",
       "POST /endpoints/{id}/presets",
