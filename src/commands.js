@@ -13,6 +13,7 @@ import { parityCommands } from "./commands-parity.js";
 import { resourceCommands } from "./commands-resources.js";
 import { runCommand } from "./commands-run.js";
 import { scheduleCommands } from "./commands-schedule.js";
+import { skillCommand } from "./commands-skill.js";
 import { sshConfigCommand } from "./commands-ssh-config.js";
 import { updateCommand } from "./commands-update.js";
 import { completeWordsCommand, completionCommand } from "./completion.js";
@@ -25,7 +26,13 @@ import {
   withProfile,
 } from "./config.js";
 import { CONSOLE_BILLING_PATH } from "./constants.js";
-import { ApiError, CliError, describeError, UsageError } from "./errors.js";
+import {
+  ApiError,
+  CliError,
+  describeError,
+  NO_CAPACITY,
+  UsageError,
+} from "./errors.js";
 import {
   balanceMoney,
   money,
@@ -44,6 +51,7 @@ import {
   confirm,
   emit,
   expandHome,
+  hostingTier,
   idempotencyKey,
   intFlag,
   LIST_OPTIONS,
@@ -61,6 +69,7 @@ import {
   readText,
   requestTimeoutMs,
   shellQuote,
+  timeoutError,
   toNumber,
   tryInsteadLines,
   usdToMicros,
@@ -352,7 +361,8 @@ function serverDetail(s) {
     // Behind the gateway the https address is shown; the direct address stays in the API payload and in `--json`.
     pairs.push([
       `Port ${p.internal}`,
-      p.gatewayUrl ?? `${p.host}:${p.external}`,
+      p.gatewayUrl ??
+        `${p.host.includes(":") ? `[${p.host}]` : p.host}:${p.external}`,
     ]);
   }
   if (s.connection?.appUrl) {
@@ -508,16 +518,21 @@ export async function importSshKeys(ctx, client, o) {
       `"${o.user}" is not a user name (letters, digits, ".", "_" and "-", up to 39 characters).`
     );
   }
+  const signal = AbortSignal.timeout(requestTimeoutMs(ctx.env));
   /** @type {Response} */
   let res;
   try {
     res = await (ctx.fetch ?? globalThis.fetch)(source.url(o.user), {
       headers: { accept: "text/plain" },
       redirect: "follow",
+      signal,
     });
   } catch (e) {
-    throw new CliError(
-      `Could not reach ${source.label}: ${/** @type {Error} */ (e).message}`
+    throw (
+      timeoutError(e, source.label, ctx.env) ??
+      new CliError(
+        `Could not reach ${source.label}: ${/** @type {Error} */ (e).message}`
+      )
     );
   }
   if (res.status === 404) {
@@ -528,7 +543,17 @@ export async function importSshKeys(ctx, client, o) {
       `${source.label} answered ${res.status}. Try again later, or add the key file with \`apidly ssh-keys add\`.`
     );
   }
-  const text = await readCapped(res, IMPORT_MAX_BYTES);
+  let text;
+  try {
+    text = await readCapped(res, IMPORT_MAX_BYTES);
+  } catch (e) {
+    throw (
+      timeoutError(e, source.label, ctx.env) ??
+      new CliError(
+        `Could not read the answer from ${source.label}: ${/** @type {Error} */ (e).message}`
+      )
+    );
+  }
   const found = [
     ...new Set(
       text
@@ -667,7 +692,12 @@ export const commands = [
     summary: "Remove the saved API key",
     usage: ["apidly logout [--profile NAME]"],
     anonymous: true,
-    async run(ctx) {
+    async run(ctx, { positionals }) {
+      if (positionals.length > 0) {
+        throw new UsageError(
+          `Unexpected argument: ${positionals[0]}. Use \`apidly logout --profile ${positionals[0]}\`.`
+        );
+      }
       const profile = ctx.profile ?? DEFAULT_PROFILE;
       const prev = await loadConfig(ctx.env);
       const named = Object.keys(prev.profiles ?? {});
@@ -711,7 +741,8 @@ export const commands = [
     aliases: ["me"],
     summary: "Show the organization, balance and runway",
     usage: ["apidly whoami"],
-    async run(ctx) {
+    async run(ctx, { positionals }) {
+      noExtra(positionals, 0);
       const me = await api(ctx).me();
       emit(ctx, me, () => {
         const b = me.balance;
@@ -851,7 +882,8 @@ export const commands = [
       },
       hosting: {
         type: "string",
-        description: "Filter by infrastructure tier (filtered by the API)",
+        description:
+          "Infrastructure tier: enhanced, standard or any (filtered by the API)",
       },
       "min-perf": {
         type: "string",
@@ -907,15 +939,14 @@ export const commands = [
           (/** @type {any} */ p) => p.slug === ref || p.id === ref
         );
         const h = await client.planHistory(found?.id ?? ref);
-        // Show the interruptible column only when the plan offered interruptible on at least one observed day. The
-        // deprecated `bid*` names are read too, for a server that answers only those.
+        // Show the interruptible column only when the plan offered interruptible on at least one observed day.
         const interruptibleOf = (/** @type {any} */ d) =>
-          d.interruptibleUsd ?? d.bidUsd ?? null;
+          d.interruptibleUsd ?? null;
         const anyInterruptible = (h.days ?? []).some(
           (/** @type {any} */ d) => d && interruptibleOf(d) != null
         );
-        const minI = h.interruptibleMinUsd ?? h.bidMinUsd ?? null;
-        const maxI = h.interruptibleMaxUsd ?? h.bidMaxUsd ?? null;
+        const minI = h.interruptibleMinUsd ?? null;
+        const maxI = h.interruptibleMaxUsd ?? null;
         const interruptibleRange =
           minI != null && maxI != null
             ? `; interruptible ${rate(minI)} to ${rate(maxI)} per hour`
@@ -967,9 +998,9 @@ export const commands = [
       const minDisk = num("min-disk");
       const gpus = num("gpus");
       const tier = values.tier ? String(values.tier).toLowerCase() : null;
-      /** @param {string} k @param {string[]} allowed */
-      const oneOf = (k, allowed) => {
-        const v = values[k];
+      /** @param {string} k @param {string[]} allowed @param {(v: any) => any} [read] */
+      const oneOf = (k, allowed, read = (v) => v) => {
+        const v = read(values[k]);
         if (v !== undefined && !allowed.includes(String(v))) {
           throw new UsageError(`--${k} must be one of ${allowed.join(", ")}.`);
         }
@@ -991,7 +1022,8 @@ export const commands = [
         maxPriceUsd: values["max-price"],
         maxInterruptiblePriceUsd: values["max-interruptible-price"],
         region: oneOf("region", ["na", "eu", "ap", "other"]),
-        hosting: oneOf("hosting", ["datacenter", "independent", "any"]),
+        // The old names (datacenter, independent) are still read as aliases.
+        hosting: oneOf("hosting", ["enhanced", "standard", "any"], hostingTier),
         minPerfIndex: num("min-perf") ?? undefined,
         availability: oneOf("availability", [
           "available",
@@ -2009,9 +2041,11 @@ export const commands = [
               throw new CliError("Cancelled. Nothing was touched.");
             }
           }
+          // Act on exactly the servers the person confirmed, not on whatever the tags match a moment later.
           const res = await client.bulkServerAction({
-            ...sel,
-            ...(action === "destroy" ? { expectCount: n } : {}),
+            action,
+            serverIds: dry.matched.map((/** @type {any} */ m) => m.id),
+            ...(values.force ? { force: true } : {}),
           });
           emit(ctx, res, () =>
             res.results
@@ -2670,7 +2704,8 @@ export const commands = [
           [
             `Request ${data.deployment.id} failed (${data.deployment.reason ?? "no_capacity"}). No server was created and nothing is charged.`,
             ...tryInstead(data.deployment.alternatives),
-          ].join("\n")
+          ].join("\n"),
+          NO_CAPACITY
         );
       }
       if (data.automation?.fromDefaults && ctx.output === "table") {
@@ -2689,7 +2724,7 @@ export const commands = [
       }
       emit(ctx, data, () => {
         if (status === 202 || data.deployment?.status === "pending_approval") {
-          return reviewLines(data.deployment.id).join("\n");
+          return reviewLines(data.deployment.id, data.review).join("\n");
         }
         if (values.wait) {
           return `Server ${data.server.id} is running.\nConnect with \`apidly ssh ${data.server.id}\`${values["web-terminal"] ? ` or open the browser terminal with \`apidly terminal ${data.server.id}\`` : ""}.`;
@@ -3240,6 +3275,7 @@ commands.push(
   sshConfigCommand(),
   doctorCommand(),
   updateCommand(),
+  skillCommand(),
   completionCommand(() => commands),
   completeWordsCommand()
 );

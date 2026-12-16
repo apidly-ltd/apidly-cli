@@ -74,7 +74,7 @@ describe("ssh-config", () => {
       ["ins_c"],
     ]);
     expect(text).toContain(
-      "Host ins_a trainer-one\n  HostName 203.0.113.7\n  Port 40022\n  User root\n  IdentityFile ~/.ssh/id_ed25519"
+      'Host ins_a trainer-one\n  HostName 203.0.113.7\n  Port 40022\n  User root\n  IdentityFile "~/.ssh/id_ed25519"'
     );
     expect(hostAlias("  My GPU #1 ")).toBe("my-gpu-1");
   });

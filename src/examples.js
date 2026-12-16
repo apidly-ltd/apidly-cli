@@ -15,6 +15,7 @@ export const EXAMPLES = Object.freeze({
     "apidly update --check   # exit 3 when a newer version is out",
     "apidly update --yes",
   ],
+  skill: ["apidly skill install", "apidly skill install --target codex --yes"],
   whoami: ["apidly whoami", "apidly whoami --json"],
   limits: ["apidly limits", "apidly limits --json"],
   plans: [
@@ -213,6 +214,8 @@ export const EXAMPLES = Object.freeze({
     "apidly functions call embed -d '[\"hello\"]'",
     "apidly functions call embed -d @args.json --async",
     "apidly functions logs embed --tail 50",
+    "apidly functions versions embed",
+    "apidly functions rollback embed --version 2",
   ],
   budget: [
     "apidly budget",

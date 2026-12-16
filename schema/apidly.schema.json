@@ -231,9 +231,9 @@
           "properties": {
             "region": { "type": "string", "enum": ["na", "eu", "ap", "other"] },
             "hosting": {
-              "description": "Filter by infrastructure tier.",
+              "description": "Infrastructure tier: enhanced or standard.",
               "type": "string",
-              "enum": ["datacenter", "independent"]
+              "enum": ["enhanced", "standard"]
             },
             "reliability": {
               "description": "Filter by reliability tier: high.",

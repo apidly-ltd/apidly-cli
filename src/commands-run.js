@@ -1,5 +1,5 @@
 import { openLines, reviewLines, waitRunning } from "./commands-guided.js";
-import { ApiError, CliError, UsageError } from "./errors.js";
+import { ApiError, CliError, NO_CAPACITY, UsageError } from "./errors.js";
 import { money, rate, renderKv, toMicros } from "./format.js";
 import {
   api,
@@ -180,7 +180,8 @@ export function runCommand() {
           emit(ctx, { model, resolved: r, server: null }, () => "");
         }
         throw new CliError(
-          [refusal(r, r.input ?? model), ...insteadLines(r)].join("\n")
+          [refusal(r, r.input ?? model), ...insteadLines(r)].join("\n"),
+          r.status === "no_capacity" ? NO_CAPACITY : undefined
         );
       }
       const e = r.estimate;
@@ -254,6 +255,13 @@ export function runCommand() {
       if (ctx.output === "table" || (ctx.interactive && !values.yes)) {
         ctx.err(summary);
       }
+      // `--budget` is a hard ceiling ("at most $X per running hour"). When nothing fits under it, only an interactive
+      // confirmation may accept the higher price: `--yes` or a non-interactive run must not silently launch over budget.
+      if (r.budget === "over" && (values.yes || !ctx.interactive)) {
+        throw new CliError(
+          `Nothing fits within the --budget of $${values.budget}/h. The cheapest that fits is ${rate(hourlyUsd)}. Raise --budget to at least that, or drop --budget to accept the shown price.`
+        );
+      }
       await confirm(ctx, values, "Start this server?", "--yes", {
         permission: "servers.deploy",
         what: "start servers",
@@ -298,7 +306,10 @@ export function runCommand() {
         emit(
           ctx,
           { model, resolved: r, deployment: data.deployment, server: null },
-          () => [...reviewLines(data.deployment?.id), ...howTo].join("\n")
+          () =>
+            [...reviewLines(data.deployment?.id, data.review), ...howTo].join(
+              "\n"
+            )
         );
         return;
       }

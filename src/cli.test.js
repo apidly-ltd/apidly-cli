@@ -294,6 +294,7 @@ describe("error mapping", () => {
     ["member_limit_reached", "member", /team member/],
     ["budget_reached", "budget", /monthly budget is used up/],
     ["hard_limit_reached", "spending", /spending limit you set/],
+    ["child_limit_reached", "child", /sub-account/],
   ])(
     "%s says which limit, that it is set outside the agent, and links the docs",
     (code, kind, which) => {
@@ -312,6 +313,13 @@ describe("error mapping", () => {
       expect(text).toContain("Next:");
     }
   );
+  it("sends interactive_sign_in_required to the console, not to a wider key", () => {
+    const err = e(403, "interactive_sign_in_required");
+    expect(err.isLimit).toBe(false);
+    const text = describeError(err);
+    expect(text).toContain("(interactive_sign_in_required)");
+    expect(text).toContain("console while signed in");
+  });
   it("does not treat other errors as limits", () => {
     expect(e(403, "forbidden").isLimit).toBe(false);
     expect(e(403, "forbidden").limitKind).toBeNull();
@@ -335,7 +343,7 @@ describe("error mapping", () => {
         })
       )
     ).toBe(
-      "This API key has expired. Run `apidly init` (or `apidly login`), or set APIDLY_API_KEY."
+      "This API key has expired. (unauthenticated) Run `apidly init` (or `apidly login`), or set APIDLY_API_KEY."
     );
     expect(
       describeError(
@@ -432,6 +440,7 @@ describe("error mapping", () => {
     "member_limit_reached",
     "budget_reached",
     "hard_limit_reached",
+    "child_limit_reached",
   ])(
     "a GET refused with %s is sent once, and --json carries limit and docsUrl",
     async (code) => {
@@ -615,7 +624,7 @@ describe("deploy", () => {
       ["deploy", "--plan", "rtx-4090-1x", "--template", "pytorch", "--yes"],
       { fetch: fn }
     );
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(6);
     expect(r.err).toContain("dep_1 failed (no_capacity)");
     expect(r.err).toContain(
       "RTX 4090 at $0.94/h: apidly deploy --plan b --template pytorch --disk 80"
@@ -1061,10 +1070,9 @@ describe("live-API findings", () => {
     expect(r.out).toContain("2026-11-21");
   });
 
-  it("plans history shows the interruptible column under our own name, also from the deprecated fields", async () => {
+  it("plans history shows the interruptible column under our own name", async () => {
     for (const names of [
       ["interruptibleUsd", "interruptibleMinUsd", "interruptibleMaxUsd"],
-      ["bidUsd", "bidMinUsd", "bidMaxUsd"],
     ]) {
       const [day, min, max] = names;
       const { fn } = stubFetch({
@@ -1425,5 +1433,26 @@ describe("global options before the command", () => {
     const r = await run(["--json", "servers"], { fetch: fn });
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out).servers).toEqual([]);
+  });
+});
+
+describe("export usage --group-by", () => {
+  it.each([
+    ["server", "instance"],
+    ["api-key", "apiKey"],
+    ["apiKey", "apiKey"],
+    ["detail", "detail"],
+    ["day", "day"],
+  ])("sends %s to the API as groupBy=%s", async (flag, sent) => {
+    const { fn, calls } = stubFetch({ "GET /billing/export": { body: {} } });
+    await run(["export", "usage", "--group-by", flag], { fetch: fn });
+    expect(calls[0]?.url.searchParams.get("groupBy")).toBe(sent);
+  });
+
+  it("lists every value the API accepts in its help", async () => {
+    const r = await run(["export", "--help"]);
+    expect(r.out).toContain(
+      "--group-by server|day|gpu|member|template|tag|api-key|detail"
+    );
   });
 });

@@ -144,21 +144,25 @@ export function createClient({
   /**
    * @param {string} method
    * @param {string} path path under /api/v1
-   * @param {{ query?: Record<string, unknown>, body?: unknown, idempotencyKey?: string, rawBody?: string, contentType?: string, raw?: boolean, binary?: boolean, anonymous?: boolean, sessionId?: string }} [opts]
+   * @param {{ query?: Record<string, unknown>, body?: unknown, idempotencyKey?: string, rawBody?: string, contentType?: string, raw?: boolean, binary?: boolean, anonymous?: boolean, sessionId?: string, noRetry?: boolean, timeoutMs?: number, signal?: AbortSignal }} [opts]
    * A failed attempt (network error, 429, 502-504) is retried up to twice for a GET, or for a write that carries an
    * idempotency key. A `Retry-After` longer than 10 seconds is not waited out: the error is raised with `retryAfter`.
    * @returns {Promise<{ status: number, data: any }>}
    */
   async function requestFull(method, path, opts = {}) {
-    const attempts = opts.idempotencyKey || method === "GET" ? 3 : 1;
+    const attempts =
+      !opts.noRetry && (opts.idempotencyKey || method === "GET") ? 3 : 1;
     for (let n = 1; ; n++) {
       try {
         return await requestOnce(method, path, opts);
       } catch (e) {
         const err = /** @type {any} */ (e);
+        // 409 `idempotency_in_progress`: an earlier attempt with the same key is still running on the server (it timed
+        // out here, not there); waiting its Retry-After gets that attempt's answer instead of an error.
         const retryable =
           err instanceof ApiError
-            ? [429, 500, 502, 503, 504].includes(err.status)
+            ? [429, 500, 502, 503, 504].includes(err.status) ||
+              (err.status === 409 && err.code === "idempotency_in_progress")
             : err?.name === "TypeError" || err instanceof RequestTimeoutError;
         if (!retryable || n >= attempts) {
           throw e;
@@ -176,7 +180,7 @@ export function createClient({
   /**
    * @param {string} method
    * @param {string} path
-   * @param {{ query?: Record<string, unknown>, body?: unknown, idempotencyKey?: string, rawBody?: string, contentType?: string, raw?: boolean, binary?: boolean, anonymous?: boolean, sessionId?: string }} opts
+   * @param {{ query?: Record<string, unknown>, body?: unknown, idempotencyKey?: string, rawBody?: string, contentType?: string, raw?: boolean, binary?: boolean, anonymous?: boolean, sessionId?: string, noRetry?: boolean, timeoutMs?: number, signal?: AbortSignal }} opts
    * @returns {Promise<{ status: number, data: any }>}
    */
   async function requestOnce(method, path, opts) {
@@ -205,7 +209,27 @@ export function createClient({
     } else if (opts.body !== undefined) {
       headers["content-type"] = "application/json";
     }
-    const signal = AbortSignal.timeout(timeoutMs);
+    const ms = opts.timeoutMs ?? timeoutMs;
+    const timer = AbortSignal.timeout(ms);
+    // A caller's own signal (Ctrl-C in a load test) joins the timeout without AbortSignal.any (Node 18).
+    /** @type {AbortSignal} */
+    let signal = timer;
+    /** @type {() => void} */
+    let unlink = () => {};
+    if (opts.signal) {
+      const ctl = new AbortController();
+      const stop = () => ctl.abort();
+      timer.addEventListener("abort", stop, { once: true });
+      opts.signal.addEventListener("abort", stop, { once: true });
+      if (opts.signal.aborted) {
+        ctl.abort();
+      }
+      signal = ctl.signal;
+      unlink = () => {
+        timer.removeEventListener("abort", stop);
+        opts.signal?.removeEventListener("abort", stop);
+      };
+    }
     /** @type {Response} */
     let res;
     /** @type {string} */
@@ -230,15 +254,26 @@ export function createClient({
         text = await res.text();
       }
     } catch (e) {
+      unlink();
+      if (opts.signal?.aborted && !timer.aborted) {
+        throw Object.assign(new Error("The request was cancelled."), {
+          name: "AbortError",
+          code: "cancelled",
+        });
+      }
       if (signal.aborted) {
         throw new RequestTimeoutError({
           url: apiUrl,
-          seconds: Math.max(1, Math.round(timeoutMs / 1000)),
-          write: method !== "GET" && !opts.idempotencyKey,
+          seconds: Math.max(1, Math.round(ms / 1000)),
+          // Any non-GET may have taken effect before the timeout, a keyed write included: the idempotency key is a fresh
+          // UUID per invocation and is not reused across runs, so a blind retry would create a second billable resource.
+          // Warn the user to check first rather than inviting "try again".
+          write: method !== "GET",
         });
       }
       throw e;
     }
+    unlink();
     if (bytes) {
       return { status: res.status, data: { bytes } };
     }
@@ -301,7 +336,7 @@ export function createClient({
     return { status: res.status, data };
   }
 
-  /** @type {(method: string, path: string, opts?: { query?: Record<string, unknown>, body?: unknown, idempotencyKey?: string, rawBody?: string, contentType?: string, raw?: boolean, binary?: boolean, anonymous?: boolean, sessionId?: string }) => Promise<any>} */
+  /** @type {(method: string, path: string, opts?: { query?: Record<string, unknown>, body?: unknown, idempotencyKey?: string, rawBody?: string, contentType?: string, raw?: boolean, binary?: boolean, anonymous?: boolean, sessionId?: string, noRetry?: boolean, timeoutMs?: number, signal?: AbortSignal }) => Promise<any>} */
   const request = async (method, path, opts) =>
     (await requestFull(method, path, opts)).data;
   const id = pathSegment;
@@ -321,6 +356,7 @@ export function createClient({
     const items = [];
     let cursor = opts.cursor ?? null;
     let raw = null;
+    const seen = new Set();
     do {
       const size = Math.min(max, want - items.length);
       const page = await request("GET", path, {
@@ -333,6 +369,13 @@ export function createClient({
       raw ??= page;
       items.push(...(page[key] ?? []));
       cursor = page.nextCursor ?? null;
+      if (cursor && seen.has(cursor)) {
+        // A cursor that comes back would loop forever (and grow memory): stop with an error instead.
+        throw new Error(
+          `The list from ${path} returned the cursor ${JSON.stringify(cursor)} twice, so it cannot be read to the end. Try again, or use --limit.`
+        );
+      }
+      seen.add(cursor);
     } while (cursor && items.length < want);
     return { items, nextCursor: cursor, raw };
   }
@@ -723,22 +766,29 @@ export function createClient({
       request("DELETE", `/transfers/${id(tid)}`),
     cloudConnections: (/** @type {any} */ o) =>
       list("/cloud-connections", "connections", {}, o),
-    addCloudConnection: (/** @type {unknown} */ body) =>
-      request("POST", "/cloud-connections", { body }),
+    addCloudConnection: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/cloud-connections", { body, idempotencyKey: key }),
     deleteCloudConnection: (/** @type {string} */ cid) =>
       request("DELETE", `/cloud-connections/${id(cid)}`),
     registries: (/** @type {any} */ o) =>
       list("/registries", "registries", {}, o),
-    addRegistry: (/** @type {unknown} */ body) =>
-      request("POST", "/registries", { body }),
+    addRegistry: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/registries", { body, idempotencyKey: key }),
     updateRegistry: (/** @type {string} */ rid, /** @type {unknown} */ body) =>
       request("PATCH", `/registries/${id(rid)}`, { body }),
     transferSchedules: (/** @type {any} */ o) =>
       list("/transfers/schedules", "schedules", {}, o),
     createTransferSchedule: (/** @type {unknown} */ body) =>
       request("POST", "/transfers/schedules", { body }),
-    restoreBackup: (/** @type {string} */ tid, /** @type {unknown} */ body) =>
-      request("POST", `/transfers/${id(tid)}/restore`, { body }),
+    restoreBackup: (
+      /** @type {string} */ tid,
+      /** @type {unknown} */ body,
+      key = randomUUID()
+    ) =>
+      request("POST", `/transfers/${id(tid)}/restore`, {
+        body,
+        idempotencyKey: key,
+      }),
     deleteTransferSchedule: (/** @type {string} */ sid) =>
       request("DELETE", `/transfers/schedules/${id(sid)}`),
     deleteRegistry: (/** @type {string} */ rid) =>
@@ -748,8 +798,8 @@ export function createClient({
     variableSets: () => request("GET", "/variable-sets"),
     variableSet: (/** @type {string} */ ref) =>
       request("GET", `/variable-sets/${id(ref)}`),
-    createVariableSet: (/** @type {unknown} */ body) =>
-      request("POST", "/variable-sets", { body }),
+    createVariableSet: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/variable-sets", { body, idempotencyKey: key }),
     updateVariableSet: (
       /** @type {string} */ ref,
       /** @type {unknown} */ body
@@ -757,14 +807,21 @@ export function createClient({
     deleteVariableSet: (/** @type {string} */ ref) =>
       request("DELETE", `/variable-sets/${id(ref)}`),
     apiKeys: () => request("GET", "/api-keys"),
-    createApiKey: (/** @type {unknown} */ body) =>
-      request("POST", "/api-keys", { body }),
+    createApiKey: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/api-keys", { body, idempotencyKey: key }),
     revokeApiKey: (/** @type {string} */ kid) =>
       request("DELETE", `/api-keys/${id(kid)}`),
     updateApiKey: (/** @type {string} */ kid, /** @type {unknown} */ body) =>
       request("PATCH", `/api-keys/${id(kid)}`, { body }),
-    rotateApiKey: (/** @type {string} */ kid, /** @type {unknown} */ body) =>
-      request("POST", `/api-keys/${id(kid)}/rotate`, { body }),
+    rotateApiKey: (
+      /** @type {string} */ kid,
+      /** @type {unknown} */ body,
+      key = randomUUID()
+    ) =>
+      request("POST", `/api-keys/${id(kid)}/rotate`, {
+        body,
+        idempotencyKey: key,
+      }),
     setApiKeyLimit: (/** @type {string} */ kid, /** @type {unknown} */ body) =>
       request("PUT", `/api-keys/${id(kid)}/spending-limit`, { body }),
     endpoints: () => request("GET", "/endpoints"),
@@ -839,7 +896,7 @@ export function createClient({
     invoke: (
       /** @type {string} */ eid,
       /** @type {string} */ path,
-      /** @type {{ method?: string, body?: string, contentType?: string, openai?: boolean, sessionId?: string }} */ o = {}
+      /** @type {{ method?: string, body?: string, contentType?: string, openai?: boolean, sessionId?: string, noRetry?: boolean, timeoutMs?: number, signal?: AbortSignal }} */ o = {}
     ) => {
       const [p = "", qs = ""] = path.replace(/^\/+/, "").split("?");
       return requestFull(
@@ -850,6 +907,9 @@ export function createClient({
           contentType: o.contentType,
           raw: true,
           sessionId: o.sessionId,
+          noRetry: o.noRetry,
+          timeoutMs: o.timeoutMs,
+          signal: o.signal,
         }
       );
     },
@@ -858,10 +918,12 @@ export function createClient({
     endpointJob: (
       /** @type {string} */ eid,
       /** @type {string} */ jid,
-      /** @type {number} */ waitSeconds = 0
+      /** @type {number} */ waitSeconds = 0,
+      /** @type {{ noRetry?: boolean, timeoutMs?: number, signal?: AbortSignal }} */ o = {}
     ) =>
       request("GET", `/endpoints/${id(eid)}/jobs/${id(jid)}`, {
         query: { waitSeconds: waitSeconds || undefined },
+        ...o,
       }),
     retryJob: (
       /** @type {string} */ eid,
@@ -879,8 +941,11 @@ export function createClient({
     ) => request("POST", `/endpoints/${id(eid)}/jobs/purge`, { body }),
     endpointHealth: (/** @type {string} */ eid) =>
       request("GET", `/endpoints/${id(eid)}/health`),
-    submitJob: (/** @type {string} */ eid, /** @type {unknown} */ body) =>
-      request("POST", `/endpoints/${id(eid)}/jobs`, { body }),
+    submitJob: (
+      /** @type {string} */ eid,
+      /** @type {unknown} */ body,
+      /** @type {{ timeoutMs?: number, signal?: AbortSignal }} */ o = {}
+    ) => request("POST", `/endpoints/${id(eid)}/jobs`, { body, ...o }),
     cancelJob: (/** @type {string} */ eid, /** @type {string} */ jid) =>
       request("POST", `/endpoints/${id(eid)}/jobs/${id(jid)}/cancel`),
     endpointRequests: (
@@ -968,6 +1033,13 @@ export function createClient({
       /** @type {string} */ name,
       /** @type {string} */ callId
     ) => request("POST", `/functions/${id(name)}/calls/${id(callId)}/cancel`),
+    functionVersions: (/** @type {string} */ name) =>
+      request("GET", `/functions/${id(name)}/versions`),
+    rollbackFunction: (
+      /** @type {string} */ name,
+      /** @type {number} */ version
+    ) =>
+      request("POST", `/functions/${id(name)}/rollback`, { body: { version } }),
     functionLogs: (
       /** @type {string} */ name,
       /** @type {Record<string, unknown>} */ q
@@ -1081,8 +1153,8 @@ export function createClient({
     deleteTemplate: (/** @type {string} */ tid) =>
       request("DELETE", `/templates/${id(tid)}`),
     sshKeys: (/** @type {any} */ o) => list("/ssh-keys", "keys", {}, o),
-    addSshKey: (/** @type {unknown} */ body) =>
-      request("POST", "/ssh-keys", { body }),
+    addSshKey: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/ssh-keys", { body, idempotencyKey: key }),
     sshKey: (/** @type {string} */ kid) =>
       request("GET", `/ssh-keys/${id(kid)}`),
     deleteSshKey: (/** @type {string} */ kid) =>
@@ -1332,8 +1404,8 @@ export function createClient({
         idempotencyKey: key,
       }),
     webhooks: () => request("GET", "/webhooks"),
-    createWebhook: (/** @type {unknown} */ body) =>
-      request("POST", "/webhooks", { body }),
+    createWebhook: (/** @type {unknown} */ body, key = randomUUID()) =>
+      request("POST", "/webhooks", { body, idempotencyKey: key }),
     updateWebhook: (/** @type {string} */ wid, /** @type {unknown} */ body) =>
       request("PATCH", `/webhooks/${id(wid)}`, { body }),
     rotateWebhookSecret: (/** @type {string} */ wid) =>

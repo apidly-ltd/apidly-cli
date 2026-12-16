@@ -1,4 +1,11 @@
 import { writeFile } from "node:fs/promises";
+import { loadTest } from "./commands-loadtest.js";
+import {
+  checkProfileName,
+  loadConfig,
+  saveConfig,
+  withProfile,
+} from "./config.js";
 import { ApiError, CliError, ExitStatus, UsageError } from "./errors.js";
 import {
   balanceMoney,
@@ -1739,6 +1746,7 @@ export function resourceCommands() {
         "apidly api-keys update ID [--name NAME] [--scope read|servers|full] [--expires 30d|DATE] [--allowed-ip CIDR ... | --any-ip] [--permission NAME ...]",
         "apidly api-keys rotate ID [--grace 0|30m|1h|24h] [--yes]",
         "apidly api-keys revoke ID [--yes]",
+        "apidly api-keys create NAME --save-profile PROFILE   (save the new key as that profile and do not print it)",
         "apidly api-keys create NAME --monthly-limit USD   (stop new launches with the key at a monthly spend; running servers keep running)",
         "apidly api-keys limit ID --monthly-limit USD|none",
       ],
@@ -1785,6 +1793,11 @@ export function resourceCommands() {
           description:
             "create, limit: monthly spending limit in USD over the servers and endpoints launched with the key and the volumes created with it (none removes it). At the limit new launches, starts and volume creates with the key are refused; running servers are not stopped and volumes are not deleted",
         },
+        "save-profile": {
+          type: "string",
+          description:
+            "create: save the new key as this profile (use it with --profile NAME or APIDLY_PROFILE=NAME) and do not print the secret",
+        },
         yes: YES,
       },
       async run(ctx, { values, positionals }) {
@@ -1822,6 +1835,14 @@ export function resourceCommands() {
           if (cidrs.length > 20) {
             throw new UsageError("At most 20 --allowed-ip values.");
           }
+          const saveAs = values["save-profile"];
+          if (saveAs !== undefined) {
+            try {
+              checkProfileName(saveAs);
+            } catch (e) {
+              throw new UsageError(String(/** @type {Error} */ (e).message));
+            }
+          }
           const { key } = await client.createApiKey({
             name: arg,
             ...(values.scope ? { scope: values.scope } : {}),
@@ -1842,6 +1863,35 @@ export function resourceCommands() {
                 }
               : {}),
           });
+          if (saveAs !== undefined) {
+            // The secret goes straight into the 0600 config file; it is never printed, so a chat transcript cannot hold it.
+            try {
+              const prev = await loadConfig(ctx.env);
+              await saveConfig(
+                withProfile(prev, saveAs, {
+                  apiKey: key.key,
+                  apiUrl: ctx.apiUrl,
+                }),
+                ctx.env
+              );
+            } catch (e) {
+              // The secret exists nowhere else: a key nobody holds is revoked at once instead of left active.
+              const revoked = await client.revokeApiKey(key.id).then(
+                () => true,
+                () => false
+              );
+              throw new CliError(
+                `Could not save the key as profile "${saveAs}": ${String(/** @type {Error} */ (e).message)}. ${revoked ? `The new key ${key.id} was revoked, so nothing is left active. Fix the config folder and run the command again.` : `The new key ${key.id} was created but could not be saved or revoked: run \`apidly api-keys revoke ${key.id}\`.`}`
+              );
+            }
+            const { key: _secret, ...shown } = key;
+            return emit(
+              ctx,
+              { key: shown, savedProfile: saveAs },
+              () =>
+                `Created ${key.name} (${key.id}), scope ${key.scope}${key.monthlyLimitMicros == null ? "" : `, monthly limit ${microsToUsd(key.monthlyLimitMicros)} USD`}${key.expiresAt ? `, expires ${key.expiresAt.slice(0, 10)}` : ""}.\nSaved as profile "${saveAs}" (use it with APIDLY_PROFILE=${saveAs}). The key is not shown.`
+            );
+          }
           // The one place a secret is printed: the API returns it only at creation.
           return emit(
             ctx,
@@ -2308,7 +2358,8 @@ export function resourceCommands() {
         from: { type: "string", description: "Start (inclusive)" },
         to: { type: "string", description: "End (exclusive)" },
       },
-      async run(ctx, { values }) {
+      async run(ctx, { values, positionals }) {
+        noExtra(positionals, 0);
         const { items, nextCursor } = await api(ctx).activity(
           {
             category: values.category,
@@ -2549,6 +2600,8 @@ function functionsCommand() {
       "apidly functions result NAME CALL_ID [--wait] [--wait-timeout SECONDS]",
       "apidly functions cancel NAME CALL_ID [--yes]",
       "apidly functions logs NAME [--tail N] [--worker SERVER_ID]",
+      "apidly functions versions NAME   (stored versions, newest first: when, who, content hash, which is live)",
+      "apidly functions rollback NAME --version N [--yes]   (make a stored version live again as a new deploy)",
       "apidly functions delete NAME [--yes]",
     ],
     subcommands: [
@@ -2559,10 +2612,16 @@ function functionsCommand() {
       "result",
       "cancel",
       "logs",
+      "versions",
+      "rollback",
       "delete",
     ],
     options: {
       name: { type: "string", description: "deploy: the function's name" },
+      version: {
+        type: "string",
+        description: "rollback: the stored version to make live again",
+      },
       gpu: {
         type: "string",
         multiple: true,
@@ -2577,7 +2636,7 @@ function functionsCommand() {
       timeout: {
         type: "string",
         description:
-          "deploy: longest one call may run (1 to 3600, default 300)",
+          "deploy: longest one call may run (10 to 3600, default 300)",
       },
       requirement: {
         type: "string",
@@ -2674,6 +2733,53 @@ function functionsCommand() {
         );
         const res = await client.deleteFunction(fn);
         return emit(ctx, res, () => `${fn}: deleted.`);
+      }
+      if (sub === "versions") {
+        need(positionals, 2, "function name");
+        noExtra(positionals, 2);
+        const { versions } = await client.functionVersions(fn);
+        return emit(ctx, { versions }, () =>
+          versions.length === 0
+            ? "No stored versions."
+            : renderTable(
+                ["VERSION", "LIVE", "DEPLOYED", "BY", "HASH", "NOTE"],
+                versions.map((/** @type {any} */ v) => [
+                  v.version,
+                  v.active ? "yes" : "",
+                  v.createdAt,
+                  v.deployedBy?.apiKeyName ??
+                    v.deployedBy?.apiKeyId ??
+                    v.deployedBy?.userId ??
+                    "",
+                  v.packageHash,
+                  v.source === "rollback"
+                    ? `rollback of ${v.rolledBackFrom}`
+                    : "",
+                ])
+              )
+        );
+      }
+      if (sub === "rollback") {
+        need(positionals, 2, "function name");
+        noExtra(positionals, 2);
+        const version = intFlag(values, "version", 1, 1_000_000);
+        if (version === undefined) {
+          throw new UsageError(
+            "Pass the version to restore: apidly functions rollback NAME --version N (see: apidly functions versions NAME)"
+          );
+        }
+        await confirm(
+          ctx,
+          values,
+          `Roll ${fn} back to version ${version}? It is deployed again as a new version and the workers are replaced.`
+        );
+        const { function: f } = await client.rollbackFunction(fn, version);
+        return emit(
+          ctx,
+          { function: f },
+          () =>
+            `${f.name}: version ${version} is live again as version ${f.version}.`
+        );
       }
       if (sub === "logs") {
         need(positionals, 2, "function name");
@@ -2784,7 +2890,7 @@ function functionsCommand() {
           );
         }
         const file = /** @type {string} */ (m[1]);
-        const base = file.split("/").pop() ?? file;
+        const base = file.split(/[\\/]/).pop() ?? file;
         const entry = base.replace(/\.py$/, "");
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry)) {
           throw new UsageError(
@@ -2794,11 +2900,10 @@ function functionsCommand() {
         const attr = m[2] ?? entry;
         /** @type {Record<string, string>} */
         const files = { [base]: await readText(ctx, file) };
-        const dir = file.includes("/")
-          ? file.slice(0, file.lastIndexOf("/") + 1)
-          : "";
+        const dirEnd = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"));
+        const dir = dirEnd >= 0 ? file.slice(0, dirEnd + 1) : "";
         for (const extra of values.include ?? []) {
-          const rel = String(extra).replace(/^\.\//, "");
+          const rel = String(extra).replaceAll("\\", "/").replace(/^\.\//, "");
           if (
             rel.startsWith("..") ||
             rel.startsWith("/") ||
@@ -2841,7 +2946,7 @@ function functionsCommand() {
         }
         for (const [flag, key, lo, hi] of /** @type {const} */ ([
           ["ttl", "ttlSeconds", 60, 86_400],
-          ["timeout", "timeoutSeconds", 1, 3600],
+          ["timeout", "timeoutSeconds", 10, 3600],
           ["max-workers", "maxWorkers", 1, 20],
           ["concurrency", "concurrency", 1, 64],
           ["disk", "diskGb", 10, 500],
@@ -2915,7 +3020,7 @@ function endpointsCommand() {
       "max-queue-seconds",
       "maxQueueSeconds",
       0,
-      120,
+      900,
       "Longest a request may queue",
     ],
     [
@@ -2962,6 +3067,7 @@ function endpointsCommand() {
       "apidly endpoints stop ID   (stop every worker but keep its disk, billed; resume comes back faster than from pause)",
       "apidly endpoints metrics ID [--window 1h|24h|7d]",
       "apidly endpoints invoke ID PATH [-X METHOD] [-d DATA | -d @FILE | -d -] [--content-type T] [--openai] [--session ID]",
+      "apidly endpoints loadtest ID [--rps N] [--duration 60s] [--ramp up-down|steady] [--payload FILE] [--path P] [--async] [--timeout SECONDS] [--max-inflight N] [--yes]   (a guided load test with a cost forecast; at most 50 requests/s and 15 minutes; Ctrl-C stops sending and prints the summary, exit 130)",
       "apidly endpoints jobs ID [--limit N]",
       "apidly endpoints submit ID PATH [-X GET|POST|PUT] [-d DATA | -d @FILE | -d -] [--content-type T] [--query QS] [--webhook] [--cost N] [--priority N] [--queue-ttl SECONDS] [--result-ttl SECONDS] [--keep-request]",
       "apidly endpoints job ID JOB_ID [--wait] [--wait-timeout SECONDS]",
@@ -2992,6 +3098,7 @@ function endpointsCommand() {
       "set-key",
       "metrics",
       "invoke",
+      "loadtest",
       "jobs",
       "submit",
       "job",
@@ -3072,6 +3179,16 @@ function endpointsCommand() {
         type: "string",
         description:
           "on: roll back by itself when a new worker fails its health check during a rolling update; off (default): the update pauses",
+      },
+      "warmup-min-perf": {
+        type: "string",
+        description:
+          "Check before traffic: a new worker takes requests only once its reported benchmark score reaches this share (0.1 to 1) of its GPU plan's learned average; off = not checked. Sent together with --warmup-max-latency-ms (a limit left out is not checked); both off turns the check off",
+      },
+      "warmup-max-latency-ms": {
+        type: "string",
+        description:
+          "Check before traffic: a new worker's first successful health answer must arrive within this many milliseconds (50 to 3000); off = not checked. A worker that fails a check is replaced",
       },
       "fallback-plan": {
         type: "string",
@@ -3232,6 +3349,46 @@ function endpointsCommand() {
         description: "Request log: rows older than this cursor",
       },
       csv: { type: "boolean", description: "Request log as CSV text" },
+      rps: {
+        type: "string",
+        description:
+          "loadtest: requests per second at the peak, 1 to 50 (default 5)",
+      },
+      duration: {
+        type: "string",
+        description:
+          "loadtest: how long, like 60s or 5m, 5 seconds to 15 minutes (default 60s)",
+      },
+      ramp: {
+        type: "string",
+        description:
+          "loadtest: up-down (rise to --rps and fall again, default) or steady",
+      },
+      payload: {
+        type: "string",
+        description:
+          "loadtest: FILE with the request body (sent as POST); without it the test sends GET",
+      },
+      path: {
+        type: "string",
+        description:
+          "loadtest: path on the endpoint's server (default /health)",
+      },
+      async: {
+        type: "boolean",
+        description:
+          "loadtest: submit jobs (needs --payload) and time each one to its end, instead of calling the proxy",
+      },
+      timeout: {
+        type: "string",
+        description:
+          "loadtest: seconds one request may take before it counts as a timeout, 1 to 600 (default 30)",
+      },
+      "max-inflight": {
+        type: "string",
+        description:
+          "loadtest: most requests waiting for an answer at once, 1 to 1000 (default 200); past it requests are skipped and counted",
+      },
       yes: YES,
     },
     async run(ctx, { values, positionals }) {
@@ -3309,6 +3466,33 @@ function endpointsCommand() {
         if (values["auto-rollback"] !== undefined) {
           body.autoRollback = onOff(values["auto-rollback"], "--auto-rollback");
         }
+        if (
+          values["warmup-min-perf"] !== undefined ||
+          values["warmup-max-latency-ms"] !== undefined
+        ) {
+          const perf = values["warmup-min-perf"];
+          const minPerfRatio =
+            perf === undefined || perf === "off"
+              ? null
+              : toNumber(perf, "--warmup-min-perf");
+          if (
+            minPerfRatio !== null &&
+            !(minPerfRatio >= 0.1 && minPerfRatio <= 1)
+          ) {
+            throw new UsageError(
+              "--warmup-min-perf must be from 0.1 to 1, or off."
+            );
+          }
+          const maxFirstResponseMs =
+            values["warmup-max-latency-ms"] === undefined ||
+            values["warmup-max-latency-ms"] === "off"
+              ? null
+              : intFlag(values, "warmup-max-latency-ms", 50, 3000);
+          body.warmupCheck =
+            minPerfRatio === null && maxFirstResponseMs === null
+              ? null
+              : { minPerfRatio, maxFirstResponseMs };
+        }
         if (values["fallback-plan"]?.length) {
           body.fallbackPlanIds = await Promise.all(
             values["fallback-plan"].map(
@@ -3339,6 +3523,38 @@ function endpointsCommand() {
           if (v !== undefined) {
             throw new UsageError(
               `${flag} cannot be combined with --model: the server picks the plan, template and disk.`
+            );
+          }
+        }
+        // Every other create flag is one the model path does not send; refuse it rather than drop it silently.
+        const modelSends = new Set([
+          "min-workers",
+          "max-workers",
+          "model-cache",
+        ]);
+        const notSent = [
+          ...FIELDS.map((f) => String(f[0])).filter((n) => !modelSends.has(n)),
+          "health-path",
+          "cold-start-note",
+          "job-mode",
+          "max-spend",
+          "monthly-cap",
+          "resume-at-new-month",
+          "release-stopped-at-cap",
+          "rate-limit",
+          "auto-rollback",
+          "warmup-min-perf",
+          "warmup-max-latency-ms",
+          "fallback-plan",
+          "env",
+          "env-file",
+          ...Object.keys(CONSTRAINT_OPTIONS),
+        ];
+        for (const flag of notSent) {
+          const v = values[flag];
+          if (v !== undefined && !(Array.isArray(v) && v.length === 0)) {
+            throw new UsageError(
+              `--${flag} cannot be combined with --model; set it afterwards with endpoints update ID --${flag}`
             );
           }
         }
@@ -3734,12 +3950,17 @@ function endpointsCommand() {
         ctx.out(String(data.text).replace(/\n$/, ""));
         return;
       }
+      if (sub === "loadtest") {
+        need(positionals, 2, "endpoint ID");
+        noExtra(positionals, 2);
+        return loadTest(ctx, client, eid, values);
+      }
       if (sub === "jobs") {
         need(positionals, 2, "endpoint ID");
         noExtra(positionals, 2);
         const { jobs } = await client.endpointJobs(
           eid,
-          intFlag(values, "limit", 1, 200) ?? 50
+          intFlag(values, "limit", 1, 100) ?? 50
         );
         return emit(ctx, { jobs }, () =>
           jobs.length === 0
@@ -4023,16 +4244,18 @@ function endpointsCommand() {
             continue;
           }
           failures += 1;
-          if (failures >= 5) {
+          // A Retry-After over a minute is the user's to honour, never cut short: reconnecting sooner is refused again.
+          if (failures >= 5 || (retryAfter !== null && retryAfter > 60)) {
             throw lastError instanceof Error
               ? lastError
               : new CliError(
                   "The worker stream keeps closing before it sends anything. Try again later."
                 );
           }
+          // Jitter only adds to the server's Retry-After, so watchers refused together do not all come back at once.
           await ctx.sleep(
             retryAfter
-              ? Math.min(retryAfter, 60) * 1000
+              ? retryAfter * 1000 + Math.random() * 250 * failures
               : Math.min(3000 * 2 ** Math.min(failures, 4), 30_000)
           );
         }
@@ -4177,7 +4400,7 @@ function endpointsCommand() {
           status: values.status,
           kind: values.kind,
           before: values.before,
-          limit: intFlag(values, "limit", 1, 1000),
+          limit: intFlag(values, "limit", 1, 500),
         };
         if (values.csv) {
           return ctx.out(

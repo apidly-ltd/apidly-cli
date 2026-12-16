@@ -10,7 +10,7 @@ import {
   saveConfig,
   withProfile,
 } from "./config.js";
-import { ApiError, CliError, UsageError } from "./errors.js";
+import { ApiError, CliError, NO_CAPACITY, UsageError } from "./errors.js";
 import {
   addUsd,
   balanceMoney,
@@ -413,15 +413,47 @@ export const REVIEW_DOCS =
   "https://apidly.com/docs/why-was-my-request-reviewed";
 
 /**
- * What a request that waits for Apidly's review means (not an approval inside the customer's organization).
+ * What a request that waits for Apidly's review means (not an approval inside the customer's organization). `review`: the
+ * API answer's `review`; its `waitHint.message` (only when every missing step is the person's own, such as verifying the
+ * e-mail or adding money) says what starts the server without anyone approving it. Older APIs send none.
  * @param {string | undefined} id
+ * @param {any} [review]
  */
-export const reviewLines = (id) => [
-  `Request ${id} is being reviewed before the server starts. This usually takes up to one business day; we e-mail you when it is decided. No server exists and nothing is charged until it runs.`,
-  "Meanwhile you can set spending limits (`apidly limits`), read the docs or prepare a launch file.",
-  `Check with \`apidly status\`, or cancel it with \`apidly deployments cancel ${id}\`.`,
-  `Docs: ${REVIEW_DOCS}`,
-];
+/**
+ * The `apidly topup` command for a wait hint's amount (micros, a decimal string), rounded up to whole cents, since the
+ * command needs AMOUNT and `--accept-terms`. Null when there is no usable amount.
+ * @param {unknown} micros
+ */
+const topUpLine = (micros) => {
+  if (typeof micros !== "string" || !/^[0-9]{1,18}$/.test(micros)) {
+    return null;
+  }
+  const cents = (BigInt(micros) + 9999n) / 10_000n;
+  if (cents < 1n) {
+    return null;
+  }
+  const usd = `${cents / 100n}.${(cents % 100n).toString().padStart(2, "0")}`;
+  return [`Add money with \`apidly topup ${usd} --accept-terms\`.`];
+};
+
+/**
+ * @param {string} id
+ * @param {any} [review]
+ */
+export const reviewLines = (id, review) => {
+  const hint =
+    typeof review?.waitHint?.message === "string" &&
+    review.waitHint.message.trim()
+      ? review.waitHint.message.trim()
+      : null;
+  return [
+    `Request ${id} is being reviewed before the server starts. This usually takes up to one business day; we e-mail you when it is decided. No server exists and nothing is charged until it runs.`,
+    ...(hint ? [hint, ...(topUpLine(review.waitHint.topUpMicros) ?? [])] : []),
+    "Meanwhile you can set spending limits (`apidly limits`), read the docs or prepare a launch file.",
+    `Check with \`apidly status\`, or cancel it with \`apidly deployments cancel ${id}\`.`,
+    `Docs: ${REVIEW_DOCS}`,
+  ];
+};
 
 /** The error for `apidly up` without a goal where nothing can be asked (stdin is not a terminal). */
 const NO_GOAL = [
@@ -598,7 +630,7 @@ export function guidedCommands() {
               if (upload) {
                 const name =
                   found.text.split(/\s+/)[2] ||
-                  found.path.split("/").pop() ||
+                  found.path.split(/[\\/]/).pop() ||
                   "my-key";
                 const { key: added } = await client.addSshKey({
                   name: name.slice(0, 60),
@@ -751,7 +783,8 @@ export function guidedCommands() {
         }
         if (q.status === "no_capacity" || !q.plan) {
           throw new CliError(
-            `No server that can run ${q.template?.name ?? goal} is in stock right now. Nothing was started or charged. Try again in a few minutes, or see \`apidly plans --sort price\`.`
+            `No server that can run ${q.template?.name ?? goal} is in stock right now. Nothing was started or charged. Try again in a few minutes, or see \`apidly plans --sort price\`.`,
+            NO_CAPACITY
           );
         }
         const plan = q.plan;
@@ -844,6 +877,13 @@ export function guidedCommands() {
         if (ctx.output === "table" || (ctx.interactive && !values.yes)) {
           ctx.err(summary);
         }
+        // `--budget` is a hard ceiling. When nothing fits under it, only an interactive confirmation may accept the
+        // higher price: `--yes` or a non-interactive run must not silently launch over budget.
+        if (q.budget === "over" && (values.yes || !ctx.interactive)) {
+          throw new CliError(
+            `Nothing fits within the --budget of $${values.budget}/h. The cheapest that fits is ${rate(q.hourlyUsd)}. Raise --budget to at least that, or drop --budget to accept the shown price.`
+          );
+        }
         await confirm(ctx, values, "Start this server?", "--yes", {
           permission: "servers.deploy",
           what: "start servers",
@@ -911,7 +951,8 @@ export function guidedCommands() {
               `The launch failed (${data.deployment.reason ?? "no_capacity"}). No server was created and nothing is charged.`,
               ...(await tryInstead(data.deployment.alternatives)),
               `Or try again in a few minutes: apidly up ${goal}`,
-            ].join("\n")
+            ].join("\n"),
+            NO_CAPACITY
           );
         }
         /** The API stored the stop with the request (or on the new server). */
@@ -935,7 +976,7 @@ export function guidedCommands() {
             },
             () =>
               [
-                ...reviewLines(data.deployment?.id),
+                ...reviewLines(data.deployment?.id, data.review),
                 ...(stopSaved
                   ? [
                       `Automatic stop: saved with the request. Once the server runs, it stops by itself after ${stopHours} hour${stopHours === 1 ? "" : "s"} (the disk is kept).`,

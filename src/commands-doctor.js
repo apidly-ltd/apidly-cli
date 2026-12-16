@@ -804,7 +804,12 @@ export async function runDoctor(ctx, o) {
       const inner = /** @type {string} */ (text)
         .slice(start + BLOCK_START.length, end)
         .trim();
-      const identity = /^\s*IdentityFile\s+(.+)$/m.exec(inner)?.[1]?.trim();
+      const quoted = /^\s*IdentityFile\s+(.+)$/m.exec(inner)?.[1]?.trim();
+      // Written quoted with \" and \\ escapes; the -i flag takes the plain path (shown quoted for the shell).
+      const identity =
+        quoted?.startsWith('"') && quoted.endsWith('"') && quoted.length > 1
+          ? quoted.slice(1, -1).replace(/\\(["\\])/g, "$1")
+          : quoted;
       const rewrite = `apidly ssh-config --write${identity ? ` -i ${identity}` : ""}`;
       if (running === null) {
         add(

@@ -23,9 +23,9 @@ Download the CLI from apidly.com, check it against the checksum list and install
 
 ```bash
 curl -fsSLO https://apidly.com/downloads/SHA256SUMS
-curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.59.tgz
-grep -F apidly-cli-0.1.59.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
-npm install -g ./apidly-cli-0.1.59.tgz
+curl -fsSLO https://apidly.com/downloads/apidly-cli-0.1.69.tgz
+grep -F apidly-cli-0.1.69.tgz SHA256SUMS | sha256sum -c -    # macOS: shasum -a 256 -c -
+npm install -g ./apidly-cli-0.1.69.tgz
 apidly --help
 ```
 
@@ -137,6 +137,7 @@ Every command accepts `--json` (same as `--output json`), `-o, --output table|js
 | `apidly ssh-config` | Print SSH config entries for your running servers, or keep them in ~/.ssh/config (then `ssh ID` just works) |
 | `apidly doctor` | Check your setup (version, config, key, API, balance, SSH, completion) and say how to fix what is wrong |
 | `apidly update` | Check for a newer CLI and install it (checksum verified) |
+| `apidly skill` | Install the Apidly agent plugin for Claude Code, Codex or Cursor |
 | `apidly completion` | Print a shell completion script (bash, zsh or fish) |
 | `apidly referrals` | Show your referral code and statistics (not available on every account yet) |
 | `apidly alerts` | Notify-only alerts: GPU idle, disk or GPU memory full, server stopped, spend today (not available on every account yet) |
@@ -162,7 +163,7 @@ Commands that remove something ask for confirmation on a terminal and need `--ye
 
 ## Exit codes and errors
 
-`0` success, `1` the command failed (any other API error, or a question declined), `2` it was typed wrongly, `3` `apidly plan --detailed-exitcode` found changes to apply, `4` the key was refused or may not do this (401, 403), `5` not enough balance (402), `6` nothing available fits (`plan_unavailable`, `constraint_unavailable`, `no_capacity`, `template_hardware`), `7` rate limited (429), `8` the API could not be reached or did not answer in time, `9` the service had a problem (5xx), `130` Ctrl-C ended a wait (`--wait`, `apidly up`; the server is left as it is). API errors are explained in plain words: a rejected key says to run `apidly login`, a low balance gives the link to add credit, and a rate limit says how many seconds to wait. With `--json` or `--output yaml`, errors are printed to stderr as `{"error":{"code","message","status","requestId"}}` (the API's own message; `details` carries extra members such as `unmet` on `constraint_unavailable`, `retryAfter` is added on a rate limit, and `nextStep` names what to do for a known code such as `insufficient_balance`, `owner_debt_elsewhere`, `no_capacity` or `key_limit_reached`), also when the command or a flag was mistyped. The API key is never printed, not even inside an error or a `--debug` dump. `logs --follow` prints plain lines, so it refuses `--json`.
+`0` success, `1` the command failed (any other API error, or a question declined), `2` it was typed wrongly, `3` `apidly plan --detailed-exitcode` found changes to apply, `4` the key was refused or may not do this (401, 403), `5` not enough balance (402), `6` nothing available fits (`plan_unavailable`, `constraint_unavailable`, `no_capacity`, `template_hardware`), `7` rate limited (429), `8` the API could not be reached or did not answer in time, `9` the service had a problem (5xx), `130` Ctrl-C ended a wait (`--wait`, `apidly up`; the server is left as it is). A read, or a change that carries an Idempotency-Key, is retried up to twice on 429, 5xx and network errors, waiting at least the API's Retry-After (a wait over 10 seconds is reported instead of waited out), and a 409 `idempotency_in_progress` is waited out the same way with the same key; a repeat of a create whose answer holds a secret (`apidly api-keys create`, `api-keys rotate`, `webhooks add`) is refused with `already_done`, and the error says where to find what the first try made. Every API error ends with its request id, for support. API errors are explained in plain words: a rejected key says to run `apidly login`, a low balance gives the link to add credit, and a rate limit says how many seconds to wait. With `--json` or `--output yaml`, errors are printed to stderr as `{"error":{"code","message","status","requestId"}}` (the API's own message; `details` carries extra members such as `unmet` on `constraint_unavailable`, `retryAfter` is added on a rate limit, and `nextStep` names what to do for a known code such as `insufficient_balance`, `owner_debt_elsewhere`, `no_capacity` or `key_limit_reached`), also when the command or a flag was mistyped. The API key is never printed, not even inside an error or a `--debug` dump. `logs --follow` prints plain lines, so it refuses `--json`.
 
 The saved config (`config.json`) holds the key and is written readable only by you (mode 600); every command that uses it warns on stderr when it is readable by others.
 

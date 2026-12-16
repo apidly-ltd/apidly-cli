@@ -25,6 +25,7 @@ import { envProblem } from "./launch-input.js";
  * @property {(cmd: string, args: string[]) => Promise<number>} runProcess
  * @property {(cmd: string, args: string[]) => Promise<{ code: number, stdout: string, stderr: string }>} captureProcess
  * @property {(ms: number) => Promise<void>} sleep
+ * @property {() => number} [now] monotonic clock in milliseconds (a fake one in tests)
  * @property {() => Promise<string>} readStdin
  * @property {(onInterrupt: () => void) => () => void} onInterrupt calls back on Ctrl-C; returns the function that stops listening
  * @property {boolean} [debug] `--debug`: print the raw API response of an error
@@ -66,6 +67,21 @@ export function requestTimeoutMs(env = {}) {
   return Number.isFinite(n) && n >= 1 && n <= 3600
     ? Math.round(n * 1000)
     : 60_000;
+}
+
+/**
+ * A CliError worded "No answer from WHAT after N seconds. Nothing was changed." when `e` is an abort or timeout, else null.
+ * Pair it with `AbortSignal.timeout(requestTimeoutMs(ctx.env))` passed to fetch (the signal also covers reading the body).
+ * @param {unknown} e @param {string} what @param {Record<string, string | undefined>} [env]
+ */
+export function timeoutError(e, what, env = {}) {
+  const name = /** @type {{ name?: string }} */ (e)?.name;
+  if (name !== "TimeoutError" && name !== "AbortError") {
+    return null;
+  }
+  return new CliError(
+    `No answer from ${what} after ${Math.round(requestTimeoutMs(env) / 1000)} seconds. Nothing was changed.`
+  );
 }
 
 /** Print `data` as JSON or YAML when asked, otherwise the table text. @param {Ctx} ctx @param {unknown} data @param {() => string} text */
@@ -166,7 +182,7 @@ export async function readJsonInput(ctx, file, flag = "-f") {
     );
   }
   try {
-    return JSON.parse(text);
+    return JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch (e) {
     throw new CliError(
       `${file} is not valid JSON: ${/** @type {Error} */ (e).message}`
@@ -471,9 +487,11 @@ export function expandHome(ctx, file) {
 /** Read a UTF-8 text file, or stdin for "-". @param {Ctx} ctx @param {string} file */
 export async function readText(ctx, file) {
   try {
-    return file === "-"
-      ? await ctx.readStdin()
-      : await readFile(expandHome(ctx, file), "utf8");
+    const text =
+      file === "-"
+        ? await ctx.readStdin()
+        : await readFile(expandHome(ctx, file), "utf8");
+    return text.replace(/^\uFEFF/, "");
   } catch (e) {
     throw new CliError(
       `Could not read ${file}: ${/** @type {Error} */ (e).message}`
@@ -543,10 +561,37 @@ export function flatLines(v, prefix = "") {
 export const shellQuote = (a) =>
   /^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`;
 
+/** The infrastructure tiers a launch can ask for (`--hosting`, `constraints.hosting`). */
+export const HOSTING_TIERS = ["enhanced", "standard"];
+const HOSTING_ALIASES = /** @type {Record<string, string>} */ ({
+  datacenter: "enhanced",
+  independent: "standard",
+});
+
+/**
+ * A hosting value with the names the API used before 0.1.51-web.11 (`datacenter`, `independent`, still accepted as
+ * deprecated aliases) read as their tier; any other value comes back unchanged (lower-cased when it is a string).
+ * @param {unknown} v
+ */
+export function hostingTier(v) {
+  if (typeof v !== "string") {
+    return v;
+  }
+  const lower = v.toLowerCase();
+  return Object.hasOwn(HOSTING_ALIASES, lower) ? HOSTING_ALIASES[lower] : lower;
+}
+
+/** The tier of a plan variant's hosting flag (`[region, hosting, micros, machines]`: 1 enhanced, 0 standard). @param {unknown} flag */
+export const variantHostingTier = (flag) =>
+  Number(flag) === 1 ? "enhanced" : "standard";
+
 /** Placement options shared by `deploy`, `endpoints create` and `groups`. */
 export const CONSTRAINT_OPTIONS = /** @type {const} */ ({
   region: { type: "string", description: "na, eu, ap or other" },
-  hosting: { type: "string", description: "Filter by infrastructure tier" },
+  hosting: {
+    type: "string",
+    description: "Infrastructure tier: enhanced or standard",
+  },
   reliability: {
     type: "string",
     description: "Filter by reliability tier: high",
@@ -635,11 +680,9 @@ export function buildConstraints(values) {
   if (values.region && !["na", "eu", "ap", "other"].includes(values.region)) {
     throw new UsageError("--region must be na, eu, ap or other.");
   }
-  if (
-    values.hosting &&
-    !["datacenter", "independent"].includes(values.hosting)
-  ) {
-    throw new UsageError("--hosting is not a valid infrastructure tier.");
+  const hosting = values.hosting ? hostingTier(values.hosting) : undefined;
+  if (hosting !== undefined && !HOSTING_TIERS.includes(String(hosting))) {
+    throw new UsageError("--hosting must be enhanced or standard.");
   }
   if (values.reliability && values.reliability !== "high") {
     throw new UsageError("--reliability must be high.");
@@ -656,7 +699,7 @@ export function buildConstraints(values) {
   }
   const c = {
     ...(values.region ? { region: values.region } : {}),
-    ...(values.hosting ? { hosting: values.hosting } : {}),
+    ...(hosting ? { hosting } : {}),
     ...(values.reliability ? { reliability: values.reliability } : {}),
     ...(values["min-cpu"] === undefined
       ? {}

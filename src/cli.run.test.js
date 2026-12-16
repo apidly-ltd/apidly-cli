@@ -221,7 +221,7 @@ describe("apidly run", () => {
     const r = await run(["run", "Qwen/Qwen2.5-72B-Instruct", "--yes"], {
       fetch: api.fetch,
     });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(6);
     expect(r.err).toContain("apidly run Qwen/Qwen2.5-72B-Instruct-AWQ");
     expect(r.err).toContain("fewer bits");
   });

@@ -45,6 +45,7 @@ export const COMMAND_META = {
   completion: { group: "Account", covers: [] },
   __complete: { group: "Account", covers: [] },
   update: { group: "Account", covers: [] },
+  skill: { group: "Account", covers: [] },
   doctor: {
     group: "Account",
     covers: ["GET /me", "GET /ssh-keys", "GET /servers", "GET /deployments"],
@@ -284,6 +285,8 @@ export const COMMAND_META = {
       "GET /functions/{name}/calls/{callId}",
       "POST /functions/{name}/calls/{callId}/cancel",
       "GET /functions/{name}/logs",
+      "GET /functions/{name}/versions",
+      "POST /functions/{name}/rollback",
     ],
   },
   volumes: {

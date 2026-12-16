@@ -118,6 +118,10 @@ describe("listedPrice", () => {
       950_000n
     );
     expect(
+      listedPrice(plan, 100, "on_demand", { hosting: "enhanced" })?.compute
+    ).toBe(1_000_000n);
+    // A template stored before the rename may still say the old name.
+    expect(
       listedPrice(plan, 100, "on_demand", { hosting: "datacenter" })?.compute
     ).toBe(1_000_000n);
     expect(listedPrice(plan, 100, "interruptible")?.compute).toBe(400_000n);

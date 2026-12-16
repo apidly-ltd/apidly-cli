@@ -11,7 +11,13 @@ import {
 import { CLI_VERSION } from "./constants.js";
 import { CliError, ExitStatus, UsageError } from "./errors.js";
 import { renderKv } from "./format.js";
-import { confirm, emit, noExtra } from "./helpers.js";
+import {
+  confirm,
+  emit,
+  noExtra,
+  requestTimeoutMs,
+  timeoutError,
+} from "./helpers.js";
 
 /*
  * `apidly update`: check for a newer CLI and install it. Everything comes from the API address the CLI already uses
@@ -25,6 +31,15 @@ export const MAX_PACKAGE_BYTES = 20 * 1024 * 1024;
 /** @typedef {import("./helpers.js").Command} Command */
 /** @typedef {import("./helpers.js").Ctx} Ctx */
 
+/** Lets an abort of the shared signal escape a `.catch(() => null)` on a body read. @param {unknown} e */
+function rethrowAbort(e) {
+  const name = /** @type {{ name?: string }} */ (e)?.name;
+  if (name === "TimeoutError" || name === "AbortError") {
+    throw e;
+  }
+  return null;
+}
+
 /**
  * The newest CLI the site lists, or a CliError that says why it cannot be read.
  * @param {Ctx} ctx
@@ -33,16 +48,21 @@ export const MAX_PACKAGE_BYTES = 20 * 1024 * 1024;
 export async function latestCli(ctx) {
   const site = shownOrigin(ctx.apiUrl) ?? "the API address";
   let res;
+  let latest = null;
   try {
     res = await ctx.fetch(new URL("/downloads/latest.json", ctx.apiUrl), {
       headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(requestTimeoutMs(ctx.env)),
     });
-  } catch {
-    throw new CliError(
-      `Could not reach ${site} to look for a newer version; you run ${CLI_VERSION}.`
+    latest = res.ok ? await res.json().catch(rethrowAbort) : null;
+  } catch (e) {
+    throw (
+      timeoutError(e, site, ctx.env) ??
+      new CliError(
+        `Could not reach ${site} to look for a newer version; you run ${CLI_VERSION}.`
+      )
     );
   }
-  const latest = res.ok ? await res.json().catch(() => null) : null;
   const want = versionParts(latest?.version);
   const file = Array.isArray(latest?.files)
     ? latest.files.find((/** @type {any} */ f) => f?.kind === "cli")
@@ -130,18 +150,27 @@ export function updateCommand() {
         values,
         `Install apidly ${latest.version} (you run ${CLI_VERSION}) with npm install -g?`
       );
-      let res;
+      let bytes;
       try {
-        res = await ctx.fetch(new URL(`/downloads/${latest.name}`, ctx.apiUrl));
-      } catch {
-        throw new CliError(`Could not download ${url}. Nothing was changed.`);
-      }
-      if (!res.ok) {
-        throw new CliError(
-          `Downloading ${url} answered HTTP ${res.status}. Nothing was changed.`
+        const res = await ctx.fetch(
+          new URL(`/downloads/${latest.name}`, ctx.apiUrl),
+          { signal: AbortSignal.timeout(requestTimeoutMs(ctx.env)) }
+        );
+        if (!res.ok) {
+          throw new CliError(
+            `Downloading ${url} answered HTTP ${res.status}. Nothing was changed.`
+          );
+        }
+        bytes = Buffer.from(await res.arrayBuffer());
+      } catch (e) {
+        if (e instanceof CliError) {
+          throw e;
+        }
+        throw (
+          timeoutError(e, site, ctx.env) ??
+          new CliError(`Could not download ${url}. Nothing was changed.`)
         );
       }
-      const bytes = Buffer.from(await res.arrayBuffer());
       if (bytes.length > MAX_PACKAGE_BYTES) {
         throw new CliError(
           `The download is larger than expected (${bytes.length} bytes). Nothing was changed.`

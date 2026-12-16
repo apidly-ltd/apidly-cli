@@ -66,7 +66,7 @@ export function buildSshConfig(servers, o = {}) {
         `  HostName ${e.hostName}`,
         `  Port ${e.port}`,
         `  User ${e.user}`,
-        ...(o.identity ? [`  IdentityFile ${o.identity}`] : []),
+        ...(o.identity ? [`  IdentityFile ${sshQuote(o.identity)}`] : []),
         // A server that is recreated or moves to other hardware gets a new host key; accept a first one, refuse a change.
         "  StrictHostKeyChecking accept-new",
         "  ServerAliveInterval 60",
@@ -180,4 +180,9 @@ export function sshConfigCommand() {
       );
     },
   };
+}
+
+/** An ssh_config value, quoted (inner quotes and backslashes escaped) so a path with spaces stays one value. @param {string} v */
+export function sshQuote(v) {
+  return `"${String(v).replace(/[\\"]/g, "\\$&")}"`;
 }

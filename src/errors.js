@@ -14,13 +14,14 @@ export const LIMIT_DOCS_URL =
 /**
  * API codes of a launch refused by a limit or the balance, and which limit each one is. A person changes all of them
  * outside the agent and the key, and a retry never helps.
- * @type {Readonly<Record<string, "key" | "member" | "budget" | "spending" | "balance">>}
+ * @type {Readonly<Record<string, "key" | "member" | "budget" | "spending" | "child" | "balance">>}
  */
 export const LIMIT_ERROR_CODES = Object.freeze({
   key_limit_reached: "key",
   member_limit_reached: "member",
   budget_reached: "budget",
   hard_limit_reached: "spending",
+  child_limit_reached: "child",
   insufficient_balance: "balance",
   owner_debt_elsewhere: "balance",
 });
@@ -30,13 +31,15 @@ const LIMIT_WHICH = {
   member: "The team member's monthly spending limit is used up.",
   budget: "The organization's monthly budget is used up.",
   spending: "A spending limit you set would be exceeded.",
+  child:
+    "This sub-account's monthly spending limit, set by its parent organization, is used up.",
   balance: "The balance does not cover this.",
 };
 
 /**
  * The limit a code stands for, or `null` for any other code.
  * @param {unknown} code
- * @returns {"key" | "member" | "budget" | "spending" | "balance" | null}
+ * @returns {"key" | "member" | "budget" | "spending" | "child" | "balance" | null}
  */
 export function limitKindOf(code) {
   return typeof code === "string" && Object.hasOwn(LIMIT_ERROR_CODES, code)
@@ -136,12 +139,24 @@ export class UsageError extends Error {
 
 /** A failure that is not an HTTP error (no key, user declined, ...). Exit code 1. */
 export class CliError extends Error {
-  /** @param {string} message */
-  constructor(message) {
+  /**
+   * @param {string} message
+   * @param {{ code?: string, exitCode?: number }} [opts] a machine code and exit code for failures a script reacts to
+   */
+  constructor(message, opts) {
     super(message);
     this.name = "CliError";
+    if (opts?.code) {
+      /** @type {any} */ (this).code = opts.code;
+    }
+    if (opts?.exitCode !== undefined) {
+      /** @type {any} */ (this).exitCode = opts.exitCode;
+    }
   }
 }
+
+/** The options for an "nothing in stock" refusal: exit 6 and the `no_capacity` code, as the API's own refusal gives. */
+export const NO_CAPACITY = Object.freeze({ code: "no_capacity", exitCode: 6 });
 
 /**
  * Not a failure: the command finished and its output is printed, but it ends with this exit code and no error line
@@ -187,6 +202,10 @@ export const NEXT_STEPS = {
     "Raise or remove this key's monthly limit with `apidly api-keys limit ID --monthly-limit USD|none` (using another key or the console). Servers, endpoints and volumes launched with the key all count toward it.",
   member_limit_reached:
     "This team member reached their monthly spending limit. Servers already running keep running. An owner or admin can raise or remove the limit on the Team page in the console, or you can use another member's key.",
+  child_limit_reached:
+    "This sub-account reached the monthly spending limit its parent organization set. Servers already running there are stopped at the limit (disks kept). Someone in the parent organization raises or removes it with `apidly sub-accounts set ID --limit USD|none`, or in the console.",
+  interactive_sign_in_required:
+    "An API key cannot give anyone admin-level access. Make this change in the console while signed in.",
   ownership_debt:
     "Ownership cannot move while this organization owes money. Add credit with `apidly topup 20 --accept-terms` (`apidly balance` shows the balance) until it is zero or above, then try again.",
   owner_debt_elsewhere:
@@ -211,6 +230,10 @@ export const NEXT_STEPS = {
     "The security check was not accepted. Complete it again in the web form and resend.",
   invalid_body: "Run the command with --help to see the accepted values.",
   invalid_query: "Run the command with --help to see the accepted values.",
+  already_done:
+    "It already went through: a repeat of a create that returns a secret is refused, not replayed. `apidly api-keys` or `apidly webhooks list` shows what it made; if the secret was lost, revoke the key (`apidly api-keys revoke ID`) and create another, or rotate the webhook's secret (`apidly webhooks rotate-secret ID`).",
+  idempotency_in_progress:
+    "The same request is still being processed. Wait a few seconds and check whether it took effect before repeating it.",
   idempotency_key_reused:
     "Use a new --idempotency-key, or leave it out for a random one.",
   feature_unavailable: "Run `apidly status` to see what your account can use.",
@@ -267,7 +290,8 @@ export function describeError(err, ctx = {}) {
       : `${err.message}.`;
     const extra = err.hints.length ? `\n${err.hints.join("\n")}` : "";
     if (err.status === 401) {
-      return `${said} Run \`apidly init\` (or \`apidly login\`), or set APIDLY_API_KEY.${extra}${id}`;
+      // A refused key (missing, wrong, revoked or blocked) is never retried; the code and request id are what support needs.
+      return `${said} (${err.code}) Run \`apidly init\` (or \`apidly login\`), or set APIDLY_API_KEY.${extra}${id}`;
     }
     const kind = limitKindOf(err.code);
     if (kind && kind !== "balance") {
@@ -283,14 +307,23 @@ export function describeError(err, ctx = {}) {
       const link = ctx.billingUrl ? ` Add credit: ${ctx.billingUrl}` : "";
       return `Not enough balance. ${said}${link} Or from here: \`apidly topup 20 --accept-terms\`.${id}`;
     }
+    if (
+      err.status === 429 &&
+      err.code !== "rate_limited" &&
+      err.code !== "too_many_pending" &&
+      !err.code.startsWith("http_")
+    ) {
+      // A cap (jobs, transfers...) clears when something finishes, not with time: keep the API's own sentence.
+      return `${said} (${err.code})${extra}${id}`;
+    }
     if (err.status === 429) {
       const wait = err.retryAfter
         ? ` Retry in ${err.retryAfter} seconds.`
         : " Try again shortly.";
-      return `${err.code === "too_many_pending" ? "Too many requests are waiting for review." : "Rate limit reached."}${wait}${id}`;
+      return `${err.code === "too_many_pending" ? "Too many requests are waiting for review." : "Rate limit reached."} (${err.code})${wait}${id}`;
     }
     if (err.status === 403 && err.code === "org_suspended") {
-      return `This organization is suspended. Contact support.${id}`;
+      return `This organization is suspended. Contact support. (org_suspended)${id}`;
     }
     if (err.status === 403 && err.code === "forbidden") {
       // The API's sentence says which rule refused (role, key permissions, server key); keep it and add the usual causes.
@@ -306,6 +339,14 @@ export function describeError(err, ctx = {}) {
     }
     if (err.code === "no_capacity") {
       return `${said} (no_capacity)\nNext: ${NEXT_STEPS.no_capacity}${id}`;
+    }
+    if (
+      err.status >= 500 &&
+      !GENERIC_5XX.has(err.code) &&
+      !err.code.startsWith("http_")
+    ) {
+      // The API's sentence says what happened (a command that may still run, a stopped endpoint); keep it.
+      return `${said} (${err.code})${extra}${id}`;
     }
     if (err.status >= 500) {
       return `The service had a problem. Retry in a moment; if it keeps happening, contact support with the request id. (${err.code})${id}`;
@@ -361,6 +402,15 @@ export const EXIT = Object.freeze({
   server: 9,
   interrupted: 130,
 });
+
+const GENERIC_5XX = new Set([
+  "internal",
+  "bad_gateway",
+  "upstream_error",
+  "http_5xx",
+  "unavailable",
+  "service_unavailable",
+]);
 
 const UNAVAILABLE_CODES = new Set([
   "plan_unavailable",

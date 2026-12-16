@@ -121,6 +121,23 @@ describe("the shared SSH address check", () => {
     });
   }
 
+  it("scp: an IPv6 address is bracketed in the remote target", async () => {
+    const runProcess = vi.fn(async () => 0);
+    const r = await run(["scp", "ins_1", "./f", ":/workspace/"], {
+      fetch: stub({
+        "GET /servers/ins_1": {
+          body: { server: serverWith({ ...GOOD, host: "2001:db8::1" }) },
+        },
+      }),
+      runProcess,
+    });
+    expect(r.code).toBe(0);
+    const args = /** @type {string[]} */ (
+      /** @type {any} */ (runProcess).mock.calls[0][1]
+    );
+    expect(args).toContain("root@[2001:db8::1]:/workspace/");
+  });
+
   it("ssh: a plain address still works", async () => {
     const runProcess = vi.fn(async () => 0);
     const r = await run(["ssh", "ins_1"], {

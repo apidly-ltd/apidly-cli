@@ -1,5 +1,7 @@
 import { writeFile } from "node:fs/promises";
+import { reviewLines } from "./commands-guided.js";
 import {
+  CREDENTIALS_IN_URL,
   checkProfileName,
   configPath,
   DEFAULT_PROFILE,
@@ -9,6 +11,7 @@ import {
   profileEntry,
   saveConfig,
   selectedProfile,
+  urlHasCredentials,
   withProfile,
 } from "./config.js";
 import { ApiError, CliError, ExitStatus, UsageError } from "./errors.js";
@@ -60,7 +63,7 @@ function perMillion(v) {
   return Number.isFinite(n) ? String(Math.round(n * 1e6 * 1e6) / 1e6) : "-";
 }
 
-const WEBHOOK_FORMATS = ["json", "slack", "discord", "teams"];
+const WEBHOOK_FORMATS = ["json", "slack", "discord", "teams", "gchat"];
 /** `--format` of `webhooks add|update`, checked here so a typo is a usage error, not a 400. @param {unknown} v */
 function webhookFormat(v) {
   if (v === undefined) {
@@ -256,11 +259,13 @@ export function moreCommands() {
               key
             )
           );
-          return emit(
-            ctx,
-            res,
-            () =>
-              `Requested ${res.deployment.id} (${res.deployment.status}) with the settings of ${id}.${res.server ? ` Server ${res.server.id}.` : ""}`
+          return emit(ctx, res, () =>
+            [
+              `Requested ${res.deployment.id} (${res.deployment.status}) with the settings of ${id}.${res.server ? ` Server ${res.server.id}.` : ""}`,
+              ...(res.deployment.status === "pending_approval"
+                ? reviewLines(res.deployment.id, res.review)
+                : []),
+            ].join("\n")
           );
         }
         if (sub === "show" || sub === "cancel") {
@@ -526,7 +531,8 @@ export function moreCommands() {
           description: "Before this date or date-time (exclusive)",
         },
       },
-      async run(ctx, { values }) {
+      async run(ctx, { values, positionals }) {
+        noExtra(positionals, 0);
         const { items, nextCursor } = await api(ctx).invoices(
           pageArgs(values),
           { kind: values.kind, from: values.from, to: values.to }
@@ -996,7 +1002,8 @@ export function moreCommands() {
       summary: "List GPU models with the lowest price and availability",
       usage: ["apidly gpus [--limit N | --all]"],
       options: { ...LIST_OPTIONS },
-      async run(ctx, { values }) {
+      async run(ctx, { values, positionals }) {
+        noExtra(positionals, 0);
         const { items, nextCursor } = await api(ctx).gpus(pageArgs(values));
         listOut(
           ctx,
@@ -1021,7 +1028,8 @@ export function moreCommands() {
       summary: "List the regions your servers run in",
       usage: ["apidly regions [--limit N | --all]"],
       options: { ...LIST_OPTIONS },
-      async run(ctx, { values }) {
+      async run(ctx, { values, positionals }) {
+        noExtra(positionals, 0);
         const { items, nextCursor } = await api(ctx).regions(pageArgs(values));
         listOut(
           ctx,
@@ -1237,8 +1245,8 @@ export function moreCommands() {
         "List, add or remove webhook endpoints and read their deliveries",
       usage: [
         "apidly webhooks list",
-        "apidly webhooks add URL --events a,b [--format json|slack|discord|teams] [--description TEXT]",
-        "apidly webhooks update ID [--url URL] [--format json|slack|discord|teams] [--events a,b] [--description TEXT] [--active on|off]",
+        "apidly webhooks add URL --events a,b [--format json|slack|discord|teams|gchat] [--description TEXT]",
+        "apidly webhooks update ID [--url URL] [--format json|slack|discord|teams|gchat] [--events a,b] [--description TEXT] [--active on|off]",
         "apidly webhooks rotate-secret ID",
         "apidly webhooks test ID",
         "apidly webhooks redeliver DELIVERY_ID",
@@ -1260,7 +1268,7 @@ export function moreCommands() {
         format: {
           type: "string",
           description:
-            "json (signed envelope, default), slack, discord or teams (a short message posted to that app's incoming-webhook URL, no signature)",
+            "json (signed envelope, default), slack, discord, teams or gchat (Google Chat; a short message posted to that app's incoming-webhook URL, no signature)",
         },
         active: {
           type: "string",
@@ -1558,6 +1566,7 @@ export function moreCommands() {
         "apidly groups show ID",
         "apidly groups scale ID N",
         "apidly groups update ID [-f FILE.json] [--cpu FAMILY] [--min-disk-speed MBPS] ... [--clear-constraints]",
+        "apidly groups env ID [--node RANK]",
         "apidly groups pause ID",
         "apidly groups resume ID",
         "apidly groups rm ID [--yes]",
@@ -1568,6 +1577,7 @@ export function moreCommands() {
         "show",
         "scale",
         "update",
+        "env",
         "pause",
         "resume",
         "rm",
@@ -1577,6 +1587,10 @@ export function moreCommands() {
           type: "string",
           short: "f",
           description: "JSON body for create/update (- for stdin)",
+        },
+        node: {
+          type: "string",
+          description: "env: print only this node rank, as export lines",
         },
         // Hardware requirements of every server the group launches; on top of "constraints" in the -f file.
         ...CONSTRAINT_OPTIONS,
@@ -1746,6 +1760,36 @@ export function moreCommands() {
           }
           const { group } = await client.updateGroup(gid, body);
           return emit(ctx, { group }, () => line(group));
+        }
+        if (sub === "env") {
+          need(positionals, 2, "group ID");
+          noExtra(positionals, 2);
+          const { distributed: d } = await client.group(gid);
+          /** @param {any} n */
+          const exports = (n) =>
+            Object.entries(n.env)
+              .map(([k, v]) => `export ${k}=${v}`)
+              .join("\n");
+          const only =
+            values.node === undefined
+              ? undefined
+              : Math.trunc(toNumber(String(values.node), "--node"));
+          const nodes =
+            only === undefined
+              ? d.nodes
+              : d.nodes.filter((/** @type {any} */ n) => n.rank === only);
+          if (only !== undefined && nodes.length === 0) {
+            throw new UsageError(`The group has no node with rank ${only}.`);
+          }
+          return emit(ctx, { distributed: { ...d, nodes } }, () =>
+            [
+              ...(d.note ? [`Note: ${d.note}`] : []),
+              ...nodes.map(
+                (/** @type {any} */ n) =>
+                  `# rank ${n.rank}: ${n.label} (${n.id}) ${n.host ?? "no address yet"}\n${exports(n)}`
+              ),
+            ].join("\n\n")
+          );
         }
         if (sub === "pause" || sub === "resume") {
           need(positionals, 2, "group ID");
@@ -2273,7 +2317,9 @@ export function moreCommands() {
         }
         assertSafeSshTarget(ssh, "the copy");
         const fix = (/** @type {string} */ p) =>
-          p.startsWith(":") ? `${ssh.user}@${ssh.host}${p}` : p;
+          p.startsWith(":")
+            ? `${ssh.user}@${ssh.host.includes(":") ? `[${ssh.host}]` : ssh.host}${p}`
+            : p;
         const args = ["-P", String(ssh.port)];
         if (values.identity) {
           args.push("-i", values.identity);
@@ -2374,6 +2420,9 @@ export function moreCommands() {
             );
           }
           const apiUrl = normalizeApiUrl(/** @type {string} */ (value));
+          if (urlHasCredentials(apiUrl)) {
+            throw new UsageError(CREDENTIALS_IN_URL);
+          }
           if (!/^https?:\/\/[^\s/]+/.test(apiUrl)) {
             throw new UsageError(
               "api-url must start with https:// (or http:// for local use)."

@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+import { reviewLines } from "./commands-guided.js";
 import { exportStack } from "./commands-iac.js";
 import { UsageError } from "./errors.js";
 import { money, renderKv, renderTable } from "./format.js";
@@ -49,6 +50,14 @@ async function saveOrPrint(ctx, out, text, format = "csv") {
 /** `none` -> null, anything else as given. @param {string | undefined} v */
 const orNone = (v) => (v === undefined ? undefined : v === "none" ? null : v);
 
+/** The CLI's friendly `--group-by` names, as the billing export API spells them. */
+function exportGroupBy(/** @type {string | undefined} */ v) {
+  if (v === "server") {
+    return "instance";
+  }
+  return v === "api-key" ? "apiKey" : v;
+}
+
 /** @returns {Command[]} */
 export function parityCommands() {
   return [
@@ -91,9 +100,17 @@ export function parityCommands() {
         return emit(ctx, res, () =>
           [
             `Requested ${res.deployment.id} (${res.deployment.status}), a copy of ${id}.`,
-            res.server
-              ? `Server ${res.server.id}. Watch it with \`apidly servers show ${res.server.id}\`.`
-              : "It starts once it is approved; `apidly deployments` shows it.",
+            ...(res.server
+              ? [
+                  `Server ${res.server.id}. Watch it with \`apidly servers show ${res.server.id}\`.`,
+                ]
+              : res.deployment.status === "pending_approval"
+                ? reviewLines(res.deployment.id, res.review)
+                : [
+                    res.deployment.status === "failed"
+                      ? `No server was created and nothing is charged. See why with \`apidly deployments show ${res.deployment.id}\`.`
+                      : `Follow it with \`apidly deployments show ${res.deployment.id}\`.`,
+                  ]),
             "Not copied: the volume, automation rules and files on the disk.",
           ].join("\n")
         );
@@ -291,7 +308,7 @@ export function parityCommands() {
         "Write your servers, volumes and SSH keys as an apidly.yaml file, or download usage, ledger or activity as a CSV file",
       usage: [
         "apidly export [stack] [--stack NAME] [--out FILE]",
-        "apidly export usage [--group-by server|day|gpu|member|template|tag|detail] [--from DATE] [--to DATE] [--out FILE]",
+        "apidly export usage [--group-by server|day|gpu|member|template|tag|api-key|detail] [--from DATE] [--to DATE] [--out FILE]",
         "apidly export ledger [--type TYPE] [--from DATE] [--to DATE] [--out FILE]",
         "apidly export activity [--category C] [--actor ID] [--from DAY] [--to DAY] [--out FILE]",
       ],
@@ -304,7 +321,8 @@ export function parityCommands() {
         },
         "group-by": {
           type: "string",
-          description: "usage: how rows are grouped (default server)",
+          description:
+            "usage: how rows are grouped: server (default; also instance), day, gpu, member, template, tag, api-key (also apiKey) or detail",
         },
         type: {
           type: "string",
@@ -352,10 +370,7 @@ export function parityCommands() {
             ...range,
             ...(kind === "usage"
               ? {
-                  groupBy:
-                    values["group-by"] === "server"
-                      ? "instance"
-                      : values["group-by"],
+                  groupBy: exportGroupBy(values["group-by"]),
                 }
               : { type: values.type }),
           });

@@ -46,7 +46,7 @@ describe("hardware needs: CPU family, disk and PCIe speed, fixed address", () =>
     expect(
       buildConstraints({
         region: "eu",
-        hosting: "datacenter",
+        hosting: "enhanced",
         reliability: "high",
         "min-pcie": "0.1",
         "min-cuda": "11",
@@ -54,11 +54,23 @@ describe("hardware needs: CPU family, disk and PCIe speed, fixed address", () =>
       })
     ).toEqual({
       region: "eu",
-      hosting: "datacenter",
+      hosting: "enhanced",
       reliability: "high",
       minPcieBandwidthGBps: 0.1,
       minCudaMajor: 11,
       directPorts: true,
     });
+  });
+
+  it("reads the old hosting names as deprecated aliases of the tiers", () => {
+    expect(buildConstraints({ hosting: "datacenter" })).toEqual({
+      hosting: "enhanced",
+    });
+    expect(buildConstraints({ hosting: "Independent" })).toEqual({
+      hosting: "standard",
+    });
+    expect(() => buildConstraints({ hosting: "any" })).toThrow(
+      "--hosting must be enhanced or standard."
+    );
   });
 });

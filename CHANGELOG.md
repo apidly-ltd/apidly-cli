@@ -5,6 +5,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+- Neutral hosting tiers: `hosting` is now `enhanced` or `standard`. The previous values are still accepted as aliases, so existing scripts and templates keep working. Synced with the current Apidly API.
 - New command `apidly limits`: shows the key's spending limit and use, the member's limit, the organization budget and the balance in one call (`--json` supported). Help examples included.
 - Limit refusals print which limit was reached (key, member, budget, spending or balance) and where to raise it.
 - Wording: host instead of machine.

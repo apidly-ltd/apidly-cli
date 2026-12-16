@@ -394,7 +394,7 @@ describe("apidly up", () => {
       })
     );
     const a = await run(["up", "chat", "--yes"], { fetch: none.fetch });
-    expect(a.code).toBe(1);
+    expect(a.code).toBe(6);
     expect(a.err).toContain("Nothing was started or charged");
     expect(none.calls.some((c) => c.method === "POST")).toBe(false);
 
@@ -427,7 +427,7 @@ describe("apidly up", () => {
       })
     );
     const b = await run(["up", "chat", "--yes"], { fetch: failed.fetch });
-    expect(b.code).toBe(1);
+    expect(b.code).toBe(6);
     expect(b.err).toContain("nothing is charged");
     expect(b.err).toContain("Try instead:");
     expect(b.err).toContain(

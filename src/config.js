@@ -1,7 +1,16 @@
-import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { DEFAULT_API_URL } from "./constants.js";
+import { CliError } from "./errors.js";
 
 /** Directory holding config.json. APIDLY_CONFIG_DIR wins, then XDG_CONFIG_HOME, then ~/.config. */
 export function configDir(env = process.env) {
@@ -20,11 +29,41 @@ export function configPath(env = process.env) {
  * @returns {Promise<SavedConfig>}
  */
 export async function loadConfig(env = process.env) {
+  const file = configPath(env);
+  let text;
   try {
-    const parsed = JSON.parse(await readFile(configPath(env), "utf8"));
-    return parsed && typeof parsed === "object" ? parsed : {};
+    text = await readFile(file, "utf8");
+  } catch (e) {
+    if (/** @type {NodeJS.ErrnoException} */ (e).code === "ENOENT") {
+      return {};
+    }
+    throw new CliError(
+      `Could not read the saved settings in ${file}: ${/** @type {Error} */ (e).message}. Nothing was changed.`
+    );
+  }
+  try {
+    const parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed;
+    }
+    throw new Error("it is not a JSON object");
+  } catch (e) {
+    throw new CliError(
+      `The saved settings in ${file} are not valid (${/** @type {Error} */ (e).message}). Nothing was changed; fix or delete the file.`
+    );
+  }
+}
+
+export const CREDENTIALS_IN_URL =
+  "The API address cannot contain a user name or password; put the key in APIDLY_API_KEY.";
+
+/** Whether `url` is a parseable address that carries a user name or password. @param {string} url */
+export function urlHasCredentials(url) {
+  try {
+    const u = new URL(url);
+    return Boolean(u.username || u.password);
   } catch {
-    return {};
+    return false;
   }
 }
 
@@ -37,8 +76,15 @@ export async function saveConfig(cfg, env = process.env) {
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
   // An existing file keeps its mode on write: narrow it first, so the key is never written into a file others can read.
   await chmod(file, 0o600).catch(() => undefined);
-  await writeFile(file, `${JSON.stringify(cfg, null, 2)}\n`, { mode: 0o600 });
-  await chmod(file, 0o600);
+  const tmp = `${file}.tmp`;
+  try {
+    await writeFile(tmp, `${JSON.stringify(cfg, null, 2)}\n`, { mode: 0o600 });
+    await chmod(tmp, 0o600);
+    await rename(tmp, file);
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    throw e;
+  }
 }
 
 export async function clearConfig(env = process.env) {
@@ -168,7 +214,16 @@ function patched(base, patch) {
  * @param {{ apiUrl?: string, apiKey?: string, profile?: string }} flags
  */
 export async function resolveCredentials(flags = {}, env = process.env) {
-  const saved = /** @type {SavedConfig} */ (await loadConfig(env));
+  /** @type {string | undefined} */
+  let configError;
+  /** @type {SavedConfig} */
+  let saved = {};
+  try {
+    saved = await loadConfig(env);
+  } catch (e) {
+    // Reading credentials changes nothing; the caller decides whether a broken file is fatal for the command.
+    configError = /** @type {Error} */ (e).message;
+  }
   const profile = selectedProfile(flags.profile, env, saved);
   const entry = profileEntry(saved, profile) ?? {};
   const apiUrl = normalizeApiUrl(
@@ -189,5 +244,6 @@ export async function resolveCredentials(flags = {}, env = process.env) {
     keySource,
     profile,
     profileMissing: profileEntry(saved, profile) === null,
+    configError,
   };
 }

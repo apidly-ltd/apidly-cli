@@ -1,6 +1,11 @@
 import { ApiError } from "./errors.js";
 import { rate } from "./format.js";
-import { microsToUsd, usdToMicros } from "./helpers.js";
+import {
+  hostingTier,
+  microsToUsd,
+  usdToMicros,
+  variantHostingTier,
+} from "./helpers.js";
 
 /*
  * Nobody pays more than the price they were shown. Every command that starts something at a price sends the price it
@@ -55,7 +60,7 @@ export function listedPrice(plan, diskGb, pricing = "on_demand", needs = null) {
         (/** @type {any[]} */ x) =>
           (!needs.region || REGIONS[Number(x[0])] === needs.region) &&
           (!needs.hosting ||
-            (x[1] === 1 ? "datacenter" : "independent") === needs.hosting)
+            variantHostingTier(x[1]) === hostingTier(needs.hosting))
       )
       .entries()) {
       const p = micros(v[2]);

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { CliError } from "./errors.js";
+import { hostingTier } from "./helpers.js";
 import { DocumentError, parseDocument } from "./iac-yaml.js";
 
 /**
@@ -399,6 +400,31 @@ function envOf(env, secrets, path, out) {
 const opt = (v) => (v === undefined ? null : v);
 
 /**
+ * Every `constraints.hosting` of the document with the old names (`datacenter`, `independent`) read as their tier, so a
+ * file written before the rename still validates. Changes the parsed value in place.
+ * @param {unknown} node
+ */
+function readHostingAliases(node) {
+  if (Array.isArray(node)) {
+    for (const x of node) {
+      readHostingAliases(x);
+    }
+    return;
+  }
+  if (node === null || typeof node !== "object") {
+    return;
+  }
+  const obj = /** @type {Record<string, any>} */ (node);
+  const c = obj.constraints;
+  if (c && typeof c === "object" && typeof c.hosting === "string") {
+    c.hosting = hostingTier(c.hosting);
+  }
+  for (const v of Object.values(obj)) {
+    readHostingAliases(v);
+  }
+}
+
+/**
  * Parse and validate a document. Throws a CliError listing every problem (with lines); returns the spec.
  * @param {string} text @param {string} file name for messages
  * @returns {Spec}
@@ -427,6 +453,7 @@ export function loadSpec(text, file) {
       },
     ]);
   }
+  readHostingAliases(value);
   check(SCHEMA, value, "", problems);
   if (problems.length) {
     throw problemsError(file, lines, problems);

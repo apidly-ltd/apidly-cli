@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
 import { billingUrl, commands } from "./commands.js";
 import {
+  CREDENTIALS_IN_URL,
   checkProfileName,
   looseConfigWarning,
   resolveCredentials,
+  urlHasCredentials,
 } from "./config.js";
 import { CLI_VERSION } from "./constants.js";
 import {
@@ -187,11 +189,30 @@ export function withSubcommandHint(message) {
     : message;
 }
 
+/**
+ * How to start `cmd`. On Windows `npm` is `npm.cmd`, which only runs through a shell, so its arguments are quoted for cmd.exe.
+ * @param {string} cmd @param {string[]} args @param {string} [platform]
+ * @returns {{ cmd: string, args: string[], shell: boolean }}
+ */
+export function processSpec(cmd, args, platform = process.platform) {
+  if (platform !== "win32" || cmd !== "npm") {
+    return { cmd, args, shell: false };
+  }
+  const quote = (/** @type {string} */ a) =>
+    /[\s&|<>^%"()!]/.test(a) || a === "" ? `"${a.replace(/"/g, '""')}"` : a;
+  return { cmd: "npm.cmd", args: args.map(quote), shell: true };
+}
+
 /** Whether `s` is an absolute http(s) address. @param {string} s */
 function isHttpUrl(s) {
   try {
     const u = new URL(s);
-    return (u.protocol === "https:" || u.protocol === "http:") && u.host !== "";
+    return (
+      (u.protocol === "https:" || u.protocol === "http:") &&
+      u.host !== "" &&
+      !u.username &&
+      !u.password
+    );
   } catch {
     return false;
   }
@@ -261,7 +282,7 @@ export function rootHelp() {
     "  0    success",
     "  1    the command failed (any other API error, or you declined the question)",
     "  2    usage error (unknown command or option, missing argument, or --yes missing when there is no terminal to ask)",
-    "  3    `apidly plan --detailed-exitcode`: apply would change something",
+    "  3    `apidly plan --detailed-exitcode`: apply would change something; `apidly balance --below`: the balance is below the limit",
     "  4    the key was refused or may not do this (HTTP 401, 403)",
     "  5    not enough balance (HTTP 402): add credit, then repeat",
     "  6    nothing available fits (plan_unavailable, constraint_unavailable, no_capacity, template_hardware)",
@@ -558,6 +579,15 @@ export async function main(argv, deps = {}) {
       { apiUrl: parsed.values["api-url"], profile: profileFlag },
       env
     );
+    if (
+      creds.configError &&
+      !creds.apiKey &&
+      !["config", "completion", "__complete", "logout", "doctor"].includes(
+        cmd.name
+      )
+    ) {
+      throw new CliError(creds.configError);
+    }
     secret = creds.apiKey;
     // `login` creates the profile; the others only read or repair the file.
     if (
@@ -588,6 +618,9 @@ export async function main(argv, deps = {}) {
         ) || isHttpUrl(creds.apiUrl)
       )
     ) {
+      if (urlHasCredentials(creds.apiUrl)) {
+        throw new UsageError(CREDENTIALS_IN_URL);
+      }
       // Never the raw configured value (it could carry a key, a path or terminal escapes). `apidly doctor` prints only
       // the sanitised origin (`shownOrigin` in ./commands-doctor.js), and an address that reaches this line is not an
       // http(s) address, so it has none: nothing of it is echoed, the same as doctor's finding.
@@ -621,7 +654,11 @@ export async function main(argv, deps = {}) {
         deps.runProcess ??
         ((c, a) =>
           new Promise((resolve, reject) => {
-            const child = spawn(c, a, { stdio: "inherit" });
+            const spec = processSpec(c, a);
+            const child = spawn(spec.cmd, spec.args, {
+              stdio: "inherit",
+              ...(spec.shell ? { shell: true } : {}),
+            });
             child.on("error", (e) =>
               reject(new CliError(`Could not run ${c}: ${e.message}`))
             );
@@ -650,6 +687,7 @@ export async function main(argv, deps = {}) {
             );
           })),
       sleep: deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
+      now: deps.now ?? (() => performance.now()),
       readStdin: deps.readStdin ?? (() => readAll(process.stdin)),
       onInterrupt:
         deps.onInterrupt ??
@@ -741,6 +779,7 @@ export async function main(argv, deps = {}) {
             ...(api?.retryAfter ? { retryAfter: api.retryAfter } : {}),
             ...(api?.fields ? { fields: api.fields } : {}),
             ...(api?.details ? { details: api.details } : {}),
+            ...(api?.alternatives ? { alternatives: api.alternatives } : {}),
             ...(e instanceof ApiError && e.isLimit
               ? { limit: e.limitKind }
               : {}),

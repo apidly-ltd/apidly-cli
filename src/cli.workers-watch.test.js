@@ -171,8 +171,34 @@ describe("apidly endpoints workers --watch", () => {
     );
     expect(r.code).not.toBe(0);
     expect(r.calls).toHaveLength(5);
-    expect(r.sleeps).toEqual([7000, 7000, 7000, 7000]);
+    // Retry-After is the floor; jitter only adds up to 250 ms per failure.
+    expect(r.sleeps).toHaveLength(4);
+    expect(
+      r.sleeps.every(
+        (/** @type {number} */ ms, /** @type {number} */ i) =>
+          ms >= 7000 && ms <= 7000 + 250 * (i + 1)
+      )
+    ).toBe(true);
     expect(r.err).toContain("Retry in 7 seconds");
+  });
+
+  it("stops at once on a Retry-After over a minute instead of reconnecting early", async () => {
+    const r = await run(
+      ["endpoints", "workers", "ep_1", "--watch"],
+      [
+        new Response(
+          JSON.stringify({
+            error: { code: "rate_limited", message: "Later." },
+          }),
+          { status: 429, headers: { "retry-after": "120" } }
+        ),
+        frame("snapshot", { workers: [w()] }, "a-1"),
+      ]
+    );
+    expect(r.code).not.toBe(0);
+    expect(r.calls).toHaveLength(1);
+    expect(r.sleeps).toEqual([]);
+    expect(r.err).toContain("Retry in 120 seconds");
   });
 
   it("pauses longer after each connection that ends before the first list", async () => {

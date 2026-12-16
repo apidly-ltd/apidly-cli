@@ -84,6 +84,36 @@ describe("API errors as a user sees them", () => {
     }
   });
 
+  it("a refused key (401) is asked once, never retried, and the error names its code and request id", async () => {
+    const fetch = answer(
+      401,
+      apiError("unauthenticated", "This API key is not valid."),
+      { "x-request-id": "req_401" }
+    );
+    const sleep = vi.fn(async () => undefined);
+    const r = await run(["balance"], { fetch, sleep });
+    expect(r.code).toBe(4);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(r.err).toContain("This API key is not valid. (unauthenticated)");
+    expect(r.err).toContain("(request id req_401)");
+  });
+
+  it("a 429 names its code and request id, and a write without an Idempotency-Key is sent once", async () => {
+    const fetch = answer(429, apiError("rate_limited", "Too many requests."), {
+      "retry-after": "2",
+      "x-request-id": "req_429",
+    });
+    const sleep = vi.fn(async () => undefined);
+    const r = await run(["servers", "start", "srv_1"], { fetch, sleep });
+    expect(r.code).toBe(7);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(r.err).toContain("(rate_limited)");
+    expect(r.err).toContain("Retry in 2 seconds");
+    expect(r.err).toContain("(request id req_429)");
+  });
+
   it("reads a Retry-After given as an HTTP date", async () => {
     const at = new Date(Date.now() + 90_000).toUTCString();
     const r = await run(["balance"], {
